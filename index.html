@@ -2435,7 +2435,7 @@
         },
         'pertemuan-detail': {
           title: 'Detail Pertemuan dan Pengembangan Kapasitas',
-          subtitle: 'Pengelolaan Edit Kegiatan, Surat Tugas & Lampiran, Absen Peserta, Jadwal & Sertifikat Kegiatan'
+          subtitle: 'Pengelolaan Edit Kegiatan, Surat Tugas & Lampiran, Absen Peserta, Jadwal & Piagam Penghargaan'
         },
         'administrasi': {
           title: 'Administrasi Persuratan',
@@ -7018,7 +7018,7 @@
     // =========================================================================
     // 10D. HALAMAN DETAIL PERTEMUAN DAN PENGEMBANGAN KAPASITAS
     // Sub-tab: 1. Edit Kegiatan | 2. Surat Tugas dan Lampiran | 3. Absen Peserta
-    //          4. Jadwal | 5. Pusat Cetak Dokumen (Sertifikat Kegiatan)
+    //          4. Jadwal | 5. Pusat Cetak Dokumen (Piagam Penghargaan)
     // =========================================================================
     function openPertemuanDetail(ptmId, tab = 'edit') {
       if (guardPelatihWriteAction()) return;
@@ -8106,7 +8106,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // SUB-TAB 5: PUSAT CETAK DOKUMEN (KHUSUS SERTIFIKAT KEGIATAN, BUKAN IJAZAH)
+    // SUB-TAB 5: PUSAT CETAK DOKUMEN (KHUSUS Piagam Penghargaan, BUKAN IJAZAH)
     // -------------------------------------------------------------------------
     function renderPertemuanTabCetakResmi(ptm, detail, pesertaList) {
       const personOptions = pesertaList.map(p => ({
@@ -8146,12 +8146,12 @@
           <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-scout-sand shadow-scout h-fit space-y-4 no-print">
             <div>
               <h4 class="text-base font-extrabold text-scout-dark">Pusat Cetak Dokumen</h4>
-              <p class="text-xs text-gray-500 mt-0.5">Cetak <strong>Sertifikat Kegiatan</strong> resmi untuk peserta Pertemuan & Pengembangan Kapasitas</p>
+              <p class="text-xs text-gray-500 mt-0.5">Cetak <strong>Piagam Penghargaan</strong> resmi untuk peserta Pertemuan & Pengembangan Kapasitas</p>
             </div>
 
             <div class="p-3 rounded-xl bg-scout-forest text-white text-xs font-extrabold flex items-center gap-2.5 border border-scout-forest shadow-xs">
               <i data-lucide="award" class="w-4 h-4 text-scout-gold"></i>
-              <span>Sertifikat Kegiatan Peserta</span>
+              <span>Piagam Penghargaan Peserta</span>
             </div>
 
             <div>
@@ -8187,7 +8187,7 @@
               <div class="text-center pb-4 border-b-2 border-scout-gold">
                 <div class="w-16 h-16 mx-auto mb-2">${getLogoHtml()}</div>
                 <p class="text-xs font-extrabold uppercase tracking-widest text-scout-brown">Gerakan Pramuka Kwartir Cabang Kabupaten Tangerang</p>
-                <h2 class="font-serif font-black text-xl sm:text-2xl text-scout-dark tracking-wider mt-1">SERTIFIKAT KEGIATAN</h2>
+                <h2 class="font-serif font-black text-xl sm:text-2xl text-scout-dark tracking-wider mt-1">Piagam Penghargaan</h2>
                 <p class="text-xs font-bold text-scout-forest mt-0.5 uppercase">${escapeHtml(ptm.nama)}</p>
                 <p class="text-[11px] text-gray-600 mt-1">Nomor Sertifikat: <strong>${escapeHtml(uiState.pertemuanPrintNomorSurat)}</strong></p>
               </div>
