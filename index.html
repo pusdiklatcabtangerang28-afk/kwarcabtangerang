@@ -200,7 +200,7 @@
             Pusat Pendidikan dan Pelatihan Cabang
           </h2>
           <p class="text-scout-sand/90 text-sm mt-3 leading-relaxed">
-            Sistem informasi terpadu pengelolaan data potensi pembina, penyelenggaraan kursus kepramukaan (KMD, KML, KPD, KPL), administrasi persuratan, dan koordinasi Kwartir Ranting se-Kabupaten Tangerang.
+            Sistem informasi terpadu pengelolaan data potensi pembina, penyelenggaraan kursus kepramukaan (KMD, KML, KPD, KPL), pertemuan & pengembangan kapasitas, administrasi persuratan, dan koordinasi Kwartir Ranting se-Kabupaten Tangerang.
           </p>
         </div>
 
@@ -321,7 +321,7 @@
         <!-- Info Kapusdiklatcab Singkat -->
         <div class="mx-4 mt-4 p-3 rounded-xl bg-white/5 border border-white/10">
           <p class="text-[10px] uppercase tracking-wider text-scout-khaki font-semibold">Kapusdiklatcab Tangerang</p>
-          <p id="sidebar-kapus-name" class="text-xs font-bold text-white mt-0.5 truncate">Kak H. Bambang Sudjatmiko</p>
+          <p id="sidebar-kapus-name" class="text-xs font-bold text-white mt-0.5 truncate">H. Mohamad Tarlan, S.Sos., S.IP</p>
         </div>
 
         <!-- Menu Navigasi Dinamis sesuai Role -->
@@ -819,7 +819,7 @@
     }
 
     function extractGraduationYearFromCourse(course) {
-      const combined = `${course.tanggal || ''} ${course.angkatan || ''}`;
+      const combined = `${course.tanggal || ''} ${course.angkatan || ''} ${course.tahun || ''}`;
       const match = combined.match(/\b(20\d{2}|19\d{2})\b/);
       return match ? match[1] : String(new Date().getFullYear());
     }
@@ -1070,6 +1070,33 @@
           }
         ],
         courseDetails: {},
+        pertemuan: [
+          {
+            id: 'ptm_1',
+            nama: 'Karang Pamitran Cabang (KPC) Kabupaten Tangerang Tahun 2026',
+            tahun: '2026',
+            hari: 'Sabtu - Minggu',
+            tanggal: '2026-12-05 s.d. 2026-12-06',
+            lokasi: 'Bumi Perkemahan Kitri Bakti, Curug',
+            kuota: 120,
+            terdaftar: 2,
+            status: 'Akan Datang',
+            panitia: 'Kak Rina Wulandari, S.Pd.'
+          },
+          {
+            id: 'ptm_2',
+            nama: 'Gelang Ajar Pembina Penggalang & Penegak Se-Kabupaten Tangerang',
+            tahun: '2026',
+            hari: 'Minggu',
+            tanggal: '2026-11-29',
+            lokasi: 'Sanggar Bakti Kwarcab Tangerang, Tigaraksa',
+            kuota: 80,
+            terdaftar: 2,
+            status: 'Berlangsung',
+            panitia: 'Kak Rina Wulandari, S.Pd.'
+          }
+        ],
+        pertemuanDetails: {},
         suratMasuk: [sm1Seed, sm2Seed],
         suratKeluar: [sk1Seed, sk2Seed],
         kwarranCourses: [
@@ -1155,6 +1182,8 @@
       data.potensi = Array.isArray(data.potensi) ? data.potensi : seed.potensi;
       data.kursus = Array.isArray(data.kursus) ? data.kursus : seed.kursus;
       data.courseDetails = (data.courseDetails && typeof data.courseDetails === 'object') ? data.courseDetails : {};
+      data.pertemuan = Array.isArray(data.pertemuan) ? data.pertemuan : seed.pertemuan;
+      data.pertemuanDetails = (data.pertemuanDetails && typeof data.pertemuanDetails === 'object') ? data.pertemuanDetails : {};
       data.suratMasuk = Array.isArray(data.suratMasuk) ? data.suratMasuk : seed.suratMasuk;
       data.suratKeluar = Array.isArray(data.suratKeluar) ? data.suratKeluar : seed.suratKeluar;
       data.kwarranCourses = Array.isArray(data.kwarranCourses) ? data.kwarranCourses : seed.kwarranCourses;
@@ -1285,6 +1314,16 @@
         sourceType: k.sourceType || (k.sourceCourseId ? 'kwarran' : 'cabang'),
         sourceKwarran: k.sourceKwarran || '',
         sourceCourseId: k.sourceCourseId || ''
+      }));
+
+      data.pertemuan = data.pertemuan.map(ptm => ({
+        ...ptm,
+        tahun: String(ptm.tahun || extractGraduationYearFromCourse(ptm) || new Date().getFullYear()),
+        hari: ptm.hari || 'Sesuai Jadwal',
+        kuota: parseInt(ptm.kuota, 10) || 60,
+        terdaftar: parseInt(ptm.terdaftar, 10) || 0,
+        status: ptm.status || 'Akan Datang',
+        panitia: ptm.panitia || 'Panitia Pusdiklatcab Tangerang'
       }));
 
       return data;
@@ -1435,6 +1474,77 @@
             materi: 'Fundamental Gerakan Pramuka, Prinsip Dasar & Metode Kepramukaan',
             narasumber: initialPelatih[0] ? initialPelatih[0].nama : 'Tim Pelatih',
             keterangan: 'Diskusi Kelompok & Simulasi'
+          }
+        ],
+        rundownFiles: []
+      };
+    }
+
+    function buildDefaultPertemuanDetailStructure(ptm, profileObj) {
+      const initialPanitia = (ptm.panitia || 'Kak Rina Wulandari, S.Pd.')
+        .split(',')
+        .map((n, i) => ({
+          id: `pnt_ptm_${ptm.id}_${i + 1}`,
+          nama: n.trim(),
+          jabatan: i === 0 ? 'Ketua Panitia Pelaksana' : 'Sekretaris / Anggota Panitia',
+          statusHadir: 'Hadir',
+          catatan: ''
+        }))
+        .filter(x => x.nama);
+
+      return {
+        suratTugas: {
+          nomor: `ST-${Math.floor(100 + Math.random() * 899)}/28.04-Pusdiklatcab/${ptm.tahun || '2026'}`,
+          tanggal: getTodayIsoDate(),
+          penandatangan: profileObj ? profileObj.namaKapus : 'H. Mohamad Tarlan, S.Sos., S.IP',
+          perihal: `Penugasan Panitia & Narasumber ${ptm.nama}`,
+          personel: initialPanitia.map(p => `${p.nama} (${p.jabatan})`).join('\n'),
+          attachments: []
+        },
+        participants: [
+          {
+            id: `ptmp_${ptm.id}_1`,
+            nta: '28.04.01.000511.0001',
+            nama: 'Kak Hendra Setiawan, S.Pd.',
+            tempatLahir: 'Tangerang',
+            tanggalLahir: '1993-04-12',
+            golongan: 'Penggalang',
+            gender: 'Putra',
+            pangkalan: 'SMPN 1 Tigaraksa',
+            kwarran: 'Tigaraksa',
+            fotoUrl: ''
+          },
+          {
+            id: `ptmp_${ptm.id}_2`,
+            nta: '28.04.05.000522.0001',
+            nama: 'Kak Dewi Anggraini, S.Pd.SD.',
+            tempatLahir: 'Tangerang',
+            tanggalLahir: '1995-09-18',
+            golongan: 'Siaga',
+            gender: 'Putri',
+            pangkalan: 'SDN Curug 01',
+            kwarran: 'Curug',
+            fotoUrl: ''
+          }
+        ],
+        attendanceStatus: {},
+        panitiaList: initialPanitia,
+        rundown: [
+          {
+            id: `rnd_ptm_${ptm.id}_1`,
+            sesi: 'Hari Ke-1 / Sesi 1',
+            waktu: '08.00 - 09.30 WIB',
+            materi: 'Upacara Pembukaan, Orientasi Kegiatan & Dinamika Kelompok',
+            narasumber: 'Kapusdiklatcab / Tim Pelatih',
+            keterangan: 'Pakaian Seragam Pramuka Lengkap'
+          },
+          {
+            id: `rnd_ptm_${ptm.id}_2`,
+            sesi: 'Hari Ke-1 / Sesi 2',
+            waktu: '09.45 - 12.00 WIB',
+            materi: 'Penguatan Kapasitas Pembina & Praktik Gelang Ajar / Materi Inti',
+            narasumber: 'Tim Pelatih Pusdiklatcab',
+            keterangan: 'Diskusi & Praktik Lapangan'
           }
         ],
         rundownFiles: []
@@ -1663,6 +1773,76 @@
       return newlyAddedCount;
     }
 
+    // =========================================================================
+    // SINKRONISASI OTOMATIS PERTEMUAN & PENGEMBANGAN KAPASITAS ('Selesai' -> POTENSI)
+    // Aturan: Jika Nama Peserta SUDAH ADA di Data Potensi -> Abaikan (tidak duplikat).
+    //         Jika Nama Peserta BELUM ADA -> Tambahkan otomatis ke Data Potensi.
+    // =========================================================================
+    function syncCompletedPertemuanToPotensi(targetData = appData) {
+      if (!targetData || !Array.isArray(targetData.pertemuan)) return { added: 0, skipped: 0 };
+      if (!Array.isArray(targetData.potensi)) targetData.potensi = [];
+
+      let addedCount = 0;
+      let skippedCount = 0;
+
+      targetData.pertemuan.forEach(ptm => {
+        if (ptm.status !== 'Selesai') return;
+        const det = (targetData.pertemuanDetails && targetData.pertemuanDetails[ptm.id]) || {};
+        const participants = Array.isArray(det.participants) ? det.participants : [];
+
+        participants.forEach(participant => {
+          const rawNama = String(participant.nama || participant.namaGelar || '').trim();
+          if (!rawNama) return;
+
+          const formattedNama = /^kak\s+/i.test(rawNama) ? rawNama : `Kak ${rawNama}`;
+          const normKey = normalizePersonNameForMatch(rawNama);
+          const rawLower = rawNama.toLowerCase();
+          const fmtLower = formattedNama.toLowerCase();
+
+          // Cek keberadaan berdasarkan Nama Peserta di Data Potensi
+          const alreadyExists = targetData.potensi.some(existing => {
+            const exRaw = String(existing.nama || '').trim().toLowerCase();
+            const exNorm = normalizePersonNameForMatch(existing.nama);
+            if (!exRaw) return false;
+            return (
+              exRaw === rawLower ||
+              exRaw === fmtLower ||
+              (normKey && exNorm && normKey === exNorm)
+            );
+          });
+
+          if (alreadyExists) {
+            skippedCount++;
+            return;
+          }
+
+          const ntaVal = participant.nta ? normalizeExistingNta(participant.nta) : '';
+          const kwarranName = normalizeKwarranName(participant.kwarran || 'Tigaraksa');
+          const golonganVal = GOLONGAN_OPTIONS.includes(participant.golongan) ? participant.golongan : 'Penggalang';
+          const genderVal = participant.gender === 'Putri' ? 'Putri' : 'Putra';
+
+          targetData.potensi.unshift({
+            id: `pot_ptm_${participant.id || generateId('ptmp')}`,
+            nta: ntaVal,
+            nama: formattedNama,
+            tempatLahir: String(participant.tempatLahir || '').trim(),
+            tanggalLahir: String(participant.tanggalLahir || '').trim(),
+            golongan: golonganVal,
+            jenjang: 'Belum Kursus',
+            tahunLulus: '-',
+            gender: genderVal,
+            kwarran: kwarranName,
+            pangkalan: String(participant.pangkalan || '-').trim() || '-',
+            fotoUrl: participant.fotoUrl || '',
+            sourcePertemuanId: ptm.id
+          });
+          addedCount++;
+        });
+      });
+
+      return { added: addedCount, skipped: skippedCount };
+    }
+
     function loadAppData() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1671,6 +1851,7 @@
         syncKwarranCoursesToAdmin(normalized);
         syncSuratTugasToCourseAttendance(normalized);
         syncGraduatedParticipantsToPotensi(normalized);
+        syncCompletedPertemuanToPotensi(normalized);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
         return normalized;
       } catch (err) {
@@ -1678,6 +1859,7 @@
         syncKwarranCoursesToAdmin(fallback);
         syncSuratTugasToCourseAttendance(fallback);
         syncGraduatedParticipantsToPotensi(fallback);
+        syncCompletedPertemuanToPotensi(fallback);
         return fallback;
       }
     }
@@ -1708,6 +1890,15 @@
       adminPrintNomorSurat: '001/28.04-Pusdiklatcab/2026',
       adminPrintKualifikasi: 'Sangat Memuaskan',
       adminPrintGolonganShb: 'Penggalang',
+      // State Menu Pertemuan & Pengembangan Kapasitas
+      pertemuanSearch: '',
+      pertemuanStatus: 'ALL',
+      selectedPertemuanId: null,
+      pertemuanDetailTab: 'edit',
+      pertemuanAttendanceRoleTab: 'peserta',
+      pertemuanPrintTargetId: '',
+      pertemuanPrintNomorSurat: '001/28.04-Pusdiklatcab/2026',
+      pertemuanParticipantDraftPhoto: '',
       adminTab: 'masuk',
       suratSearch: '',
       suratDisposisiFilter: 'ALL',
@@ -1729,6 +1920,7 @@
         syncKwarranCoursesToAdmin(appData);
         syncSuratTugasToCourseAttendance(appData);
         syncGraduatedParticipantsToPotensi(appData);
+        syncCompletedPertemuanToPotensi(appData);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
       } catch (err) {
         showToast('Gagal menyimpan cache lokal browser (kapasitas penuh).', 'error');
@@ -1844,6 +2036,8 @@
             potensi: Array.isArray(remote.potensi) ? remote.potensi : appData.potensi,
             kursus: Array.isArray(remote.kursus) ? remote.kursus : appData.kursus,
             courseDetails: (remote.courseDetails && typeof remote.courseDetails === 'object') ? remote.courseDetails : appData.courseDetails,
+            pertemuan: Array.isArray(remote.pertemuan) ? remote.pertemuan : appData.pertemuan,
+            pertemuanDetails: (remote.pertemuanDetails && typeof remote.pertemuanDetails === 'object') ? remote.pertemuanDetails : appData.pertemuanDetails,
             suratMasuk: Array.isArray(remote.suratMasuk) ? remote.suratMasuk : appData.suratMasuk,
             suratKeluar: Array.isArray(remote.suratKeluar) ? remote.suratKeluar : appData.suratKeluar,
             kwarranCourses: Array.isArray(remote.kwarranCourses) ? remote.kwarranCourses : appData.kwarranCourses,
@@ -1858,6 +2052,7 @@
           syncKwarranCoursesToAdmin(appData);
           syncSuratTugasToCourseAttendance(appData);
           syncGraduatedParticipantsToPotensi(appData);
+          syncCompletedPertemuanToPotensi(appData);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
 
           renderBrandLogos();
@@ -1946,6 +2141,13 @@
       uiState.adminPrintDocType = 'pakta';
       uiState.adminPrintTargetRole = 'Peserta';
       uiState.adminPrintTargetId = '';
+      uiState.pertemuanSearch = '';
+      uiState.pertemuanStatus = 'ALL';
+      uiState.selectedPertemuanId = null;
+      uiState.pertemuanDetailTab = 'edit';
+      uiState.pertemuanAttendanceRoleTab = 'peserta';
+      uiState.pertemuanPrintTargetId = '';
+      uiState.pertemuanParticipantDraftPhoto = '';
       uiState.adminTab = 'masuk';
       uiState.suratSearch = '';
       uiState.suratDisposisiFilter = 'ALL';
@@ -2100,6 +2302,7 @@
 
       menus.push({ id: 'data-potensi', label: 'Data Potensi', icon: 'users' });
       menus.push({ id: 'kursus', label: role === 'Pelatih' ? 'Kursus & Surat Tugas' : 'Kursus & Pelatihan', icon: 'graduation-cap' });
+      menus.push({ id: 'pertemuan', label: 'Pertemuan dan Pengembangan Kapasitas', icon: 'users-round' });
 
       if (role === 'Admin' || role === 'Panitia') {
         menus.push({ id: 'administrasi', label: 'Administrasi', icon: 'mail' });
@@ -2147,16 +2350,20 @@
           `;
         }
 
-        const isActive = activeRoute === item.id || (item.id === 'kursus' && activeRoute === 'kursus-detail');
+        const isActive =
+          activeRoute === item.id ||
+          (item.id === 'kursus' && activeRoute === 'kursus-detail') ||
+          (item.id === 'pertemuan' && activeRoute === 'pertemuan-detail');
+
         return `
           <button type="button" onclick="navigateTo('${item.id}')"
-            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-left transition ${
               isActive
                 ? 'bg-scout-forest text-white shadow-sm'
                 : 'text-scout-sand hover:bg-white/10 hover:text-white'
             }">
-            <i data-lucide="${item.icon}" class="w-4 h-4 ${isActive ? 'text-scout-gold' : ''}"></i>
-            <span>${item.label}</span>
+            <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${isActive ? 'text-scout-gold' : ''}"></i>
+            <span class="leading-snug">${item.label}</span>
           </button>
         `;
       }).join('');
@@ -2169,9 +2376,16 @@
         syncSuratTugasToCourseAttendance(appData);
         uiState.selectedAdminCourseId = null;
       }
+      if (routeId === 'pertemuan') {
+        uiState.selectedPertemuanId = null;
+      }
       if (routeId === 'kursus-detail' && isPelatihReadOnly()) {
         guardPelatihWriteAction();
         routeId = 'kursus';
+      }
+      if (routeId === 'pertemuan-detail' && isPelatihReadOnly()) {
+        guardPelatihWriteAction();
+        routeId = 'pertemuan';
       }
       activeRoute = routeId;
       toggleMobileSidebar(false);
@@ -2191,7 +2405,7 @@
             ? `Ringkasan statistik & penyelenggaraan kursus Kwartir Ranting ${scope.kwarranName}`
             : (readOnly
               ? 'Ringkasan statistik potensi pembina, jadwal kursus & penugasan Surat Tugas Anda'
-              : 'Ringkasan statistik potensi pembina, kegiatan kursus, dan administrasi Pusdiklatcab Tangerang')
+              : 'Ringkasan statistik potensi pembina, kegiatan kursus, pertemuan kapasitas, dan administrasi Pusdiklatcab Tangerang')
         },
         'profile': {
           title: 'Profile Pusdiklatcab',
@@ -2214,6 +2428,14 @@
         'kursus-detail': {
           title: 'Detail Manajemen Kursus',
           subtitle: 'Pengelolaan Surat Tugas, Absensi & Kelulusan Peserta, Rundown & Cetak Dokumen Resmi'
+        },
+        'pertemuan': {
+          title: 'Pertemuan dan Pengembangan Kapasitas',
+          subtitle: 'Manajemen kegiatan Karang Pamitran, Gelang Ajar, Orientasi & Pengembangan Kapasitas Pembina'
+        },
+        'pertemuan-detail': {
+          title: 'Detail Pertemuan dan Pengembangan Kapasitas',
+          subtitle: 'Pengelolaan Edit Kegiatan, Surat Tugas & Lampiran, Absen Peserta, Jadwal & Sertifikat Kegiatan'
         },
         'administrasi': {
           title: 'Administrasi Persuratan',
@@ -2258,6 +2480,12 @@
           break;
         case 'kursus-detail':
           renderAdminCourseDetailView(main);
+          break;
+        case 'pertemuan':
+          renderPertemuanView(main);
+          break;
+        case 'pertemuan-detail':
+          renderPertemuanDetailView(main);
           break;
         case 'administrasi':
           renderAdministrasiView(main);
@@ -2396,6 +2624,20 @@
             ntaInfo = mp.nta || '-';
             ttlInfo = formatTempatTanggalLahir(mp.tempatLahir, mp.tanggalLahir);
             subInfo = `Golongan ${mp.golongan} • ${mp.pangkalan} (Kwarran ${mp.kwarran})`;
+          }
+        });
+      }
+
+      if (!fotoUrl && appData.pertemuanDetails) {
+        Object.values(appData.pertemuanDetails).forEach(det => {
+          if (fotoUrl || !Array.isArray(det.participants)) return;
+          const pp = det.participants.find(m => m.id === participantId);
+          if (pp && pp.fotoUrl) {
+            fotoUrl = pp.fotoUrl;
+            displayName = pp.nama;
+            ntaInfo = pp.nta || '-';
+            ttlInfo = formatTempatTanggalLahir(pp.tempatLahir, pp.tanggalLahir);
+            subInfo = `Golongan ${pp.golongan} • ${pp.pangkalan} (Kwarran ${pp.kwarran})`;
           }
         });
       }
@@ -2966,6 +3208,7 @@
       syncKwarranCoursesToAdmin(appData);
       syncSuratTugasToCourseAttendance(appData);
       syncGraduatedParticipantsToPotensi(appData);
+      syncCompletedPertemuanToPotensi(appData);
       const scope = getActiveKwarranScope();
       const isKwarran = scope.isKwarran;
       const myKwarran = scope.kwarranName;
@@ -3027,7 +3270,7 @@
                 ? `Panel kendali <strong>Kwartir Ranting ${escapeHtml(myKwarran)}</strong>. Kelola penyelenggaraan kursus tingkat ranting, data potensi pembina, dan input data peserta secara terisolasi.`
                 : (readOnly
                   ? `Akses Korps Pelatih Pusdiklatcab Tangerang: Anda memiliki <strong>${pelatihTugasList.length} Surat Tugas</strong> aktif, dapat mengunduh dokumen Surat Tugas resmi, serta memantau statistik potensi pembina.`
-                  : 'Sistem informasi terpadu pengelolaan data potensi pembina, jadwal kursus pendidikan & pelatihan, serta administrasi persuratan Pusdiklatcab Tangerang.')}
+                  : 'Sistem informasi terpadu pengelolaan data potensi pembina, jadwal kursus pendidikan & pelatihan, pertemuan & pengembangan kapasitas, serta administrasi Pusdiklatcab Tangerang.')}
             </p>
           </div>
 
@@ -3673,6 +3916,7 @@
               <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
                 ${item.fotoUrl ? '<span class="text-[10px] font-semibold text-scout-forest">Pas foto 4x6 terlampir</span>' : '<span class="text-[10px] text-gray-400">Belum ada foto 4x6</span>'}
                 ${item.sourceCourseId ? '<span class="px-1.5 py-0.2 rounded bg-emerald-50 text-scout-forest border border-emerald-200 text-[9px] font-bold">Lulusan Kursus</span>' : ''}
+                ${item.sourcePertemuanId ? '<span class="px-1.5 py-0.2 rounded bg-amber-50 text-amber-900 border border-amber-200 text-[9px] font-bold">Peserta Kegiatan</span>' : ''}
               </div>
             </td>
             <td class="py-3.5 px-4 whitespace-nowrap text-gray-700 font-medium">${escapeHtml(ttlDisplay)}</td>
@@ -3783,6 +4027,7 @@
 
     function renderDataPotensiView(container) {
       syncGraduatedParticipantsToPotensi(appData);
+      syncCompletedPertemuanToPotensi(appData);
       const scope = getActiveKwarranScope();
       const isKwarran = scope.isKwarran;
       const lockedKwarran = isKwarran ? scope.kwarranName : null;
@@ -6410,6 +6655,1593 @@
     }
 
     // =========================================================================
+    // 10C. MENU BARU: PERTEMUAN DAN PENGEMBANGAN KAPASITAS
+    // (Struktur, UI, dan Integrasi Spreadsheet 100% selaras dengan Menu Kursus)
+    // =========================================================================
+    function ensurePertemuanDetailRecord(ptm) {
+      if (!appData.pertemuanDetails[ptm.id]) {
+        appData.pertemuanDetails[ptm.id] = buildDefaultPertemuanDetailStructure(ptm, appData.profile);
+      }
+      const det = appData.pertemuanDetails[ptm.id];
+      det.suratTugas = Object.assign({
+        nomor: '',
+        tanggal: '',
+        penandatangan: appData.profile.namaKapus,
+        perihal: '',
+        personel: '',
+        attachments: []
+      }, det.suratTugas || {});
+      if (!Array.isArray(det.suratTugas.attachments)) det.suratTugas.attachments = [];
+      if (!Array.isArray(det.participants)) det.participants = [];
+      det.participants = det.participants.map(pp => ({
+        ...pp,
+        nta: pp.nta ? normalizeExistingNta(pp.nta) : ''
+      }));
+      if (!det.attendanceStatus || typeof det.attendanceStatus !== 'object') det.attendanceStatus = {};
+      if (!Array.isArray(det.panitiaList)) det.panitiaList = [];
+      if (!Array.isArray(det.rundown)) det.rundown = [];
+      if (!Array.isArray(det.rundownFiles)) det.rundownFiles = [];
+      return det;
+    }
+
+    function getFilteredPertemuanList() {
+      return (appData.pertemuan || []).filter(ptm => {
+        if (uiState.pertemuanStatus !== 'ALL' && ptm.status !== uiState.pertemuanStatus) return false;
+        if (uiState.pertemuanSearch) {
+          return matchesFlexibleSearch(uiState.pertemuanSearch, [
+            ptm.nama,
+            ptm.tahun,
+            ptm.lokasi,
+            ptm.hari,
+            ptm.tanggal,
+            formatDateRangeIndo(ptm.tanggal),
+            ptm.panitia,
+            ptm.status
+          ]);
+        }
+        return true;
+      });
+    }
+
+    function buildPertemuanCardsHtml(list, canManage, readOnly) {
+      return list.map(ptm => {
+        const det = ensurePertemuanDetailRecord(ptm);
+        const actualPesertaCount = Math.max(ptm.terdaftar || 0, det.participants.length);
+        const pct = Math.min(100, Math.round((actualPesertaCount / Math.max(1, ptm.kuota)) * 100));
+        const isCompleted = ptm.status === 'Selesai';
+
+        return `
+          <div onclick="${canManage ? `openPertemuanDetail('${ptm.id}')` : ''}"
+            class="bg-white rounded-2xl p-5 border ${isCompleted ? 'border-scout-forest/60' : 'border-scout-sand'} shadow-scout flex flex-col justify-between ${canManage ? 'cursor-pointer hover:border-scout-forest hover:shadow-lg transition' : ''}">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2.5 py-1 rounded-lg bg-scout-dark text-scout-gold text-[11px] font-bold">
+                    Pertemuan & Pengembangan
+                  </span>
+                  <span class="px-2.5 py-1 rounded-lg bg-scout-cream border border-scout-sand text-[11px] font-bold text-scout-brown">
+                    Tahun ${escapeHtml(ptm.tahun || '2026')}
+                  </span>
+                </div>
+                ${renderStatusBadge(ptm.status)}
+              </div>
+
+              <h4 class="text-base font-extrabold text-scout-dark leading-snug">${escapeHtml(ptm.nama)}</h4>
+
+              ${isCompleted ? `
+                <div class="mt-3">
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-scout-forest text-white text-[11px] font-extrabold shadow-xs">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-scout-gold"></i>
+                    <span>${escapeHtml(ptm.nama)} Telah Selesai</span>
+                  </span>
+                </div>
+              ` : ''}
+
+              <div class="mt-4 space-y-2 text-xs text-gray-600">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="calendar" class="w-4 h-4 text-scout-forest shrink-0"></i>
+                  <span class="font-semibold text-scout-dark">${escapeHtml(ptm.hari && ptm.hari !== 'Sesuai Jadwal' ? `${ptm.hari}, ` : '')}${escapeHtml(formatDateRangeIndo(ptm.tanggal))}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="map-pin" class="w-4 h-4 text-scout-forest shrink-0"></i>
+                  <span>${escapeHtml(ptm.lokasi)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="clipboard-list" class="w-4 h-4 text-scout-medium shrink-0"></i>
+                  <span><strong>Panitia:</strong> ${escapeHtml(ptm.panitia || '-')}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-gray-100">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="font-semibold text-gray-600">Keterisian Kuota Peserta</span>
+                <span class="font-extrabold text-scout-dark">${actualPesertaCount} / ${ptm.kuota} Orang (${pct}%)</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-gray-100 overflow-hidden ${readOnly ? '' : 'mb-4'}">
+                <div class="h-full bg-scout-forest rounded-full" style="width: ${pct}%"></div>
+              </div>
+
+              ${!readOnly ? `
+                <div class="flex flex-wrap items-center justify-between gap-2" onclick="event.stopPropagation()">
+                  ${canManage ? `
+                    <button type="button" onclick="openPertemuanDetail('${ptm.id}')"
+                      class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition">
+                      <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-scout-gold"></i>
+                      <span>Kelola Kegiatan & Sertifikat</span>
+                    </button>
+                  ` : '<div></div>'}
+
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="openPertemuanModal('${ptm.id}')"
+                      class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold flex items-center gap-1.5 transition">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                      <span>Edit</span>
+                    </button>
+                    <button type="button" onclick="deletePertemuan('${ptm.id}')"
+                      class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold flex items-center gap-1.5 transition">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      <span>Hapus</span>
+                    </button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('') || `<div class="col-span-2 bg-white rounded-2xl p-10 text-center text-sm text-gray-500 border border-scout-sand">Belum ada jadwal kegiatan Pertemuan dan Pengembangan Kapasitas yang sesuai pencarian${uiState.pertemuanSearch ? ` "<strong>${escapeHtml(uiState.pertemuanSearch)}</strong>"` : ''}.</div>`;
+    }
+
+    function updatePertemuanCardsOnly() {
+      const gridEl = document.getElementById('pertemuan-cards-grid');
+      if (!gridEl) {
+        renderPertemuanView(document.getElementById('main-content'));
+        lucide.createIcons();
+        return;
+      }
+      const readOnly = isPelatihReadOnly();
+      const canManage = !readOnly && (currentUser.role === 'Admin' || currentUser.role === 'Panitia');
+      const list = getFilteredPertemuanList();
+      gridEl.innerHTML = buildPertemuanCardsHtml(list, canManage, readOnly);
+      lucide.createIcons();
+    }
+
+    function handlePertemuanLiveSearch(value) {
+      uiState.pertemuanSearch = value;
+      toggleSearchClearButton('pertemuan-search-clear-btn', Boolean(value && value.length > 0));
+      scheduleLiveSearch('pertemuan', updatePertemuanCardsOnly, 150);
+    }
+
+    function clearPertemuanLiveSearch() {
+      uiState.pertemuanSearch = '';
+      const inputEl = document.getElementById('pertemuan-search-input');
+      if (inputEl) {
+        inputEl.value = '';
+        inputEl.focus();
+      }
+      toggleSearchClearButton('pertemuan-search-clear-btn', false);
+      updatePertemuanCardsOnly();
+    }
+
+    function renderPertemuanView(container) {
+      syncCompletedPertemuanToPotensi(appData);
+      const readOnly = isPelatihReadOnly();
+      const canManage = !readOnly && (currentUser.role === 'Admin' || currentUser.role === 'Panitia');
+      const list = getFilteredPertemuanList();
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex flex-col sm:flex-row gap-3 flex-1">
+            <div class="relative flex-1 max-w-md">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-3 pointer-events-none"></i>
+              <input type="text" id="pertemuan-search-input" value="${escapeHtml(uiState.pertemuanSearch)}"
+                oninput="handlePertemuanLiveSearch(this.value)"
+                autocomplete="off"
+                placeholder="Cari nama kegiatan, tahun, tanggal, atau lokasi..."
+                class="w-full pl-9 pr-8 py-2 rounded-xl border border-scout-sand text-xs font-medium focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+              <button type="button" id="pertemuan-search-clear-btn" onclick="clearPertemuanLiveSearch()"
+                class="${uiState.pertemuanSearch ? 'flex' : 'hidden'} absolute inset-y-0 right-0 pr-2.5 items-center text-gray-400 hover:text-scout-dark"
+                title="Hapus kata kunci">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <select onchange="uiState.pertemuanStatus = this.value; updatePertemuanCardsOnly();"
+              class="px-3.5 py-2 rounded-xl border border-scout-sand text-xs font-semibold text-scout-dark bg-scout-cream/30">
+              <option value="ALL">Semua Status Kegiatan</option>
+              <option value="Akan Datang" ${uiState.pertemuanStatus === 'Akan Datang' ? 'selected' : ''}>Akan Datang</option>
+              <option value="Berlangsung" ${uiState.pertemuanStatus === 'Berlangsung' ? 'selected' : ''}>Berlangsung</option>
+              <option value="Selesai" ${uiState.pertemuanStatus === 'Selesai' ? 'selected' : ''}>Selesai</option>
+            </select>
+          </div>
+          ${!readOnly ? `
+            <button type="button" onclick="openPertemuanModal()"
+              class="px-4 py-2.5 rounded-xl bg-scout-dark hover:bg-scout-brown text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 transition">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-scout-gold"></i>
+              <span>Tambah Jadwal Kegiatan</span>
+            </button>
+          ` : ''}
+        </div>
+
+        <div id="pertemuan-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          ${buildPertemuanCardsHtml(list, canManage, readOnly)}
+        </div>
+      `;
+    }
+
+    function openPertemuanModal(id = null) {
+      if (guardPelatihWriteAction()) return;
+      const ptm = id ? appData.pertemuan.find(item => item.id === id) : null;
+      openFormModal(
+        ptm ? 'Edit Jadwal Pertemuan & Pengembangan Kapasitas' : 'Tambah Jadwal Pertemuan & Pengembangan Kapasitas',
+        `
+          <form onsubmit="savePertemuanForm(event, '${id || ''}')" class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nama Kegiatan <span class="text-red-600">*</span></label>
+              <input type="text" id="ptm-nama" required value="${ptm ? escapeHtml(ptm.nama) : ''}"
+                placeholder="Contoh: Karang Pamitran Cabang (KPC) Kabupaten Tangerang"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Tahun <span class="text-red-600">*</span></label>
+                <input type="number" id="ptm-tahun" required min="2000" max="2099" value="${ptm ? escapeHtml(ptm.tahun) : '2026'}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Status Kegiatan <span class="text-red-600">*</span></label>
+                <select id="ptm-status" class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm bg-white">
+                  <option value="Akan Datang" ${ptm && ptm.status === 'Akan Datang' ? 'selected' : ''}>Akan Datang</option>
+                  <option value="Berlangsung" ${ptm && ptm.status === 'Berlangsung' ? 'selected' : ''}>Berlangsung</option>
+                  <option value="Selesai" ${ptm && ptm.status === 'Selesai' ? 'selected' : ''}>Selesai (Otomatis Sinkron Peserta ke Data Potensi)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Hari Pelaksanaan <span class="text-red-600">*</span></label>
+                <input type="text" id="ptm-hari" required value="${ptm ? escapeHtml(ptm.hari || '') : 'Sabtu - Minggu'}"
+                  placeholder="Contoh: Sabtu - Minggu"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Tanggal Pelaksanaan <span class="text-red-600">*</span></label>
+                <input type="text" id="ptm-tanggal" required value="${ptm ? escapeHtml(ptm.tanggal) : ''}"
+                  placeholder="Contoh: 15 Desember 2026 s.d. 16 Desember 2026"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Lokasi Kegiatan <span class="text-red-600">*</span></label>
+                <input type="text" id="ptm-lokasi" required value="${ptm ? escapeHtml(ptm.lokasi) : ''}"
+                  placeholder="Contoh: Buper Kitri Bakti"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Kuota Maksimal <span class="text-red-600">*</span></label>
+                <input type="number" id="ptm-kuota" required min="1" value="${ptm ? ptm.kuota : 100}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Peserta Terdaftar <span class="text-red-600">*</span></label>
+                <input type="number" id="ptm-terdaftar" required min="0" value="${ptm ? ptm.terdaftar : 0}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Panitia</label>
+              <input type="text" id="ptm-panitia" value="${ptm ? escapeHtml(ptm.panitia || '') : 'Kak Rina Wulandari, S.Pd.'}"
+                placeholder="Nama Panitia / Penanggung Jawab Kegiatan"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+            </div>
+
+            <div class="pt-3 flex justify-end gap-2.5 border-t border-gray-100">
+              <button type="button" onclick="closeFormModal()" class="px-4 py-2.5 rounded-xl bg-gray-100 text-xs font-bold text-gray-700">Batal</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-scout-dark text-white text-xs font-bold">Simpan Kegiatan</button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    function savePertemuanForm(e, id) {
+      e.preventDefault();
+      if (guardPelatihWriteAction()) return;
+      const prev = id ? appData.pertemuan.find(item => item.id === id) : null;
+      const newNama = document.getElementById('ptm-nama').value.trim();
+      const newStatus = document.getElementById('ptm-status').value;
+
+      const payload = {
+        ...(prev || {}),
+        id: id || generateId('ptm'),
+        nama: newNama,
+        tahun: document.getElementById('ptm-tahun').value.trim() || '2026',
+        status: newStatus,
+        hari: document.getElementById('ptm-hari').value.trim() || 'Sesuai Jadwal',
+        tanggal: document.getElementById('ptm-tanggal').value.trim(),
+        lokasi: document.getElementById('ptm-lokasi').value.trim(),
+        kuota: parseInt(document.getElementById('ptm-kuota').value, 10) || 100,
+        terdaftar: parseInt(document.getElementById('ptm-terdaftar').value, 10) || 0,
+        panitia: document.getElementById('ptm-panitia').value.trim()
+      };
+
+      if (id) {
+        const idx = appData.pertemuan.findIndex(item => item.id === id);
+        if (idx !== -1) appData.pertemuan[idx] = payload;
+      } else {
+        appData.pertemuan.unshift(payload);
+        ensurePertemuanDetailRecord(payload);
+      }
+
+      const syncRes = newStatus === 'Selesai' ? syncCompletedPertemuanToPotensi(appData) : { added: 0, skipped: 0 };
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuan', 'upsert', payload);
+      if (newStatus === 'Selesai') {
+        syncAllDataToGoogleSheet();
+        showToast(
+          `${newNama} Telah Selesai! (${syncRes.added} peserta baru ditambahkan ke Data Potensi, ${syncRes.skipped} sudah terdaftar).`,
+          'success'
+        );
+      } else {
+        showToast(id ? 'Data kegiatan berhasil diperbarui.' : 'Jadwal kegiatan baru berhasil ditambahkan.', 'success');
+      }
+
+      closeFormModal();
+      renderPertemuanView(document.getElementById('main-content'));
+      lucide.createIcons();
+    }
+
+    function deletePertemuan(id) {
+      if (guardPelatihWriteAction()) return;
+      const ptm = appData.pertemuan.find(item => item.id === id);
+      if (!ptm) return;
+      openConfirmModal(
+        'Hapus Jadwal Kegiatan?',
+        `Yakin menghapus kegiatan "${ptm.nama}" (Tahun ${ptm.tahun})?`,
+        () => {
+          appData.pertemuan = appData.pertemuan.filter(item => item.id !== id);
+          delete appData.pertemuanDetails[id];
+          saveAppData();
+          pushRecordToGoogleSheet('pertemuan', 'delete', { id });
+          pushRecordToGoogleSheet('pertemuanDetails', 'delete', null, { pertemuanId: id });
+          renderPertemuanView(document.getElementById('main-content'));
+          lucide.createIcons();
+          showToast('Jadwal kegiatan telah dihapus.', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 10D. HALAMAN DETAIL PERTEMUAN DAN PENGEMBANGAN KAPASITAS
+    // Sub-tab: 1. Edit Kegiatan | 2. Surat Tugas dan Lampiran | 3. Absen Peserta
+    //          4. Jadwal | 5. Pusat Cetak Dokumen (Sertifikat Kegiatan)
+    // =========================================================================
+    function openPertemuanDetail(ptmId, tab = 'edit') {
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) {
+        showToast('Data kegiatan tidak ditemukan.', 'error');
+        return;
+      }
+      ensurePertemuanDetailRecord(ptm);
+      uiState.selectedPertemuanId = ptmId;
+      uiState.pertemuanDetailTab = tab;
+      navigateTo('pertemuan-detail');
+    }
+
+    function switchPertemuanDetailTab(tab) {
+      uiState.pertemuanDetailTab = tab;
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+    }
+
+    function renderPertemuanDetailView(container) {
+      if (isPelatihReadOnly()) {
+        navigateTo('pertemuan');
+        return;
+      }
+      const ptm = (appData.pertemuan || []).find(p => p.id === uiState.selectedPertemuanId);
+      if (!ptm) {
+        navigateTo('pertemuan');
+        return;
+      }
+
+      const detail = ensurePertemuanDetailRecord(ptm);
+      const pesertaList = detail.participants || [];
+      const activeTab = uiState.pertemuanDetailTab || 'edit';
+      const isCompleted = ptm.status === 'Selesai';
+
+      const tabs = [
+        { id: 'edit', label: '1. Edit Kegiatan', icon: 'pencil-ruler' },
+        { id: 'surat-tugas', label: '2. Surat Tugas dan Lampiran', icon: 'file-badge' },
+        { id: 'absensi', label: '3. Absen Peserta', icon: 'clipboard-check' },
+        { id: 'rundown', label: '4. Jadwal', icon: 'calendar-clock' },
+        { id: 'cetak-resmi', label: '5. Pusat Cetak Dokumen', icon: 'printer' }
+      ];
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout mb-6 no-print">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-scout-sand/70">
+            <div class="flex items-start gap-3.5">
+              <button type="button" onclick="navigateTo('pertemuan')"
+                class="px-3.5 py-2 rounded-xl bg-scout-cream hover:bg-scout-sand/60 text-scout-dark border border-scout-sand text-xs font-extrabold flex items-center gap-1.5 shrink-0 transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                <span>Kembali</span>
+              </button>
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span class="px-2.5 py-0.5 rounded-md bg-scout-dark text-scout-gold text-[11px] font-bold">
+                    Pertemuan & Pengembangan Kapasitas
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-md bg-scout-cream border border-scout-sand text-[11px] font-bold text-scout-brown">
+                    Tahun ${escapeHtml(ptm.tahun || '2026')}
+                  </span>
+                  ${renderStatusBadge(ptm.status)}
+                </div>
+                <h3 class="text-base sm:text-xl font-extrabold text-scout-dark">${escapeHtml(ptm.nama)}</h3>
+                <p class="text-xs text-gray-500 mt-0.5">
+                  ${escapeHtml(ptm.hari || '')} (${escapeHtml(formatDateRangeIndo(ptm.tanggal))}) • ${escapeHtml(ptm.lokasi)} • <strong>${pesertaList.length} Peserta Terdaftar</strong>
+                </p>
+
+                ${isCompleted ? `
+                  <div class="mt-2.5">
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-scout-forest text-white text-xs font-extrabold shadow-xs">
+                      <i data-lucide="check-circle-2" class="w-4 h-4 text-scout-gold"></i>
+                      <span>${escapeHtml(ptm.nama)} Telah Selesai</span>
+                    </span>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap gap-2">
+            ${tabs.map(t => {
+              const isAct = activeTab === t.id;
+              return `
+                <button type="button" onclick="switchPertemuanDetailTab('${t.id}')"
+                  class="px-3.5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 border transition ${
+                    isAct
+                      ? 'bg-scout-dark text-white border-scout-dark shadow-sm'
+                      : 'bg-scout-cream/50 text-scout-brown border-scout-sand hover:bg-scout-cream'
+                  }">
+                  <i data-lucide="${t.icon}" class="w-4 h-4 ${isAct ? 'text-scout-gold' : 'text-scout-forest'}"></i>
+                  <span>${t.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div id="pertemuan-detail-panel">
+          ${activeTab === 'edit' ? renderPertemuanTabEdit(ptm) : ''}
+          ${activeTab === 'surat-tugas' ? renderPertemuanTabSuratTugas(ptm, detail) : ''}
+          ${activeTab === 'absensi' ? renderPertemuanTabAbsensi(ptm, detail, pesertaList) : ''}
+          ${activeTab === 'rundown' ? renderPertemuanTabRundown(ptm, detail) : ''}
+          ${activeTab === 'cetak-resmi' ? renderPertemuanTabCetakResmi(ptm, detail, pesertaList) : ''}
+        </div>
+      `;
+    }
+
+    function renderPertemuanTabEdit(ptm) {
+      return `
+        <div class="bg-white rounded-2xl p-6 border border-scout-sand shadow-scout max-w-4xl">
+          <div class="pb-4 border-b border-scout-sand/70 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 class="text-base font-extrabold text-scout-dark">Edit Data Pelaksanaan Kegiatan</h4>
+              <p class="text-xs text-gray-500 mt-0.5">
+                Jika Status Kegiatan diubah menjadi <strong>Selesai</strong>, seluruh peserta baru otomatis disinkronkan ke <strong>Data Potensi</strong> tanpa duplikasi.
+              </p>
+            </div>
+            ${ptm.status === 'Selesai' ? `
+              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-scout-forest text-white text-xs font-extrabold shrink-0">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-scout-gold"></i>
+                <span>${escapeHtml(ptm.nama)} Telah Selesai</span>
+              </span>
+            ` : ''}
+          </div>
+
+          <form onsubmit="savePertemuanDetailEdit(event, '${ptm.id}')" class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nama Kegiatan <span class="text-red-600">*</span></label>
+              <input type="text" id="det-ptm-nama" required value="${escapeHtml(ptm.nama)}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm font-semibold text-scout-dark focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Tahun <span class="text-red-600">*</span></label>
+                <input type="number" id="det-ptm-tahun" required min="2000" max="2099" value="${escapeHtml(ptm.tahun || '2026')}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Status Kegiatan <span class="text-red-600">*</span></label>
+                <select id="det-ptm-status" class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm bg-white">
+                  <option value="Akan Datang" ${ptm.status === 'Akan Datang' ? 'selected' : ''}>Akan Datang</option>
+                  <option value="Berlangsung" ${ptm.status === 'Berlangsung' ? 'selected' : ''}>Berlangsung</option>
+                  <option value="Selesai" ${ptm.status === 'Selesai' ? 'selected' : ''}>Selesai (Otomatis Sinkron Peserta ke Data Potensi)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Hari Pelaksanaan <span class="text-red-600">*</span></label>
+                <input type="text" id="det-ptm-hari" required value="${escapeHtml(ptm.hari || '')}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Tanggal Pelaksanaan <span class="text-red-600">*</span></label>
+                <input type="text" id="det-ptm-tanggal" required value="${escapeHtml(ptm.tanggal)}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Kuota Maksimal <span class="text-red-600">*</span></label>
+                <input type="number" id="det-ptm-kuota" required min="1" value="${ptm.kuota}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Lokasi Kegiatan <span class="text-red-600">*</span></label>
+                <input type="text" id="det-ptm-lokasi" required value="${escapeHtml(ptm.lokasi)}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Peserta Terdaftar</label>
+                <input type="number" id="det-ptm-terdaftar" required min="0" value="${ptm.terdaftar}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Panitia</label>
+              <input type="text" id="det-ptm-panitia" value="${escapeHtml(ptm.panitia || '')}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+            </div>
+
+            <div class="pt-3 flex justify-end border-t border-gray-100">
+              <button type="submit" class="px-6 py-2.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="save" class="w-4 h-4 text-scout-gold"></i>
+                <span>Simpan Perubahan Kegiatan</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    function savePertemuanDetailEdit(e, ptmId) {
+      e.preventDefault();
+      if (guardPelatihWriteAction()) return;
+      const idx = (appData.pertemuan || []).findIndex(p => p.id === ptmId);
+      if (idx === -1) return;
+      const prev = appData.pertemuan[idx];
+      const newStatus = document.getElementById('det-ptm-status').value;
+      const newNama = document.getElementById('det-ptm-nama').value.trim();
+
+      const updated = {
+        ...prev,
+        nama: newNama,
+        tahun: document.getElementById('det-ptm-tahun').value.trim() || '2026',
+        status: newStatus,
+        hari: document.getElementById('det-ptm-hari').value.trim(),
+        tanggal: document.getElementById('det-ptm-tanggal').value.trim(),
+        kuota: parseInt(document.getElementById('det-ptm-kuota').value, 10) || 100,
+        lokasi: document.getElementById('det-ptm-lokasi').value.trim(),
+        terdaftar: parseInt(document.getElementById('det-ptm-terdaftar').value, 10) || 0,
+        panitia: document.getElementById('det-ptm-panitia').value.trim()
+      };
+
+      appData.pertemuan[idx] = updated;
+      const syncRes = newStatus === 'Selesai' ? syncCompletedPertemuanToPotensi(appData) : { added: 0, skipped: 0 };
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuan', 'upsert', updated);
+      if (newStatus === 'Selesai') {
+        syncAllDataToGoogleSheet();
+      }
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+
+      if (newStatus === 'Selesai') {
+        showToast(
+          `${newNama} Telah Selesai! (${syncRes.added} peserta baru masuk Data Potensi, ${syncRes.skipped} sudah terdaftar).`,
+          'success'
+        );
+      } else {
+        showToast('Detail data kegiatan berhasil diperbarui!', 'success');
+      }
+    }
+
+    function renderPertemuanTabSuratTugas(ptm, detail) {
+      const st = detail.suratTugas;
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-scout-sand shadow-scout no-print">
+            <div class="pb-4 border-b border-scout-sand/70 mb-5 flex items-center justify-between">
+              <div>
+                <h4 class="text-base font-extrabold text-scout-dark">Form Surat Tugas Panitia & Narasumber</h4>
+                <p class="text-xs text-gray-500">Isi detail surat tugas dan unggah berkas lampiran pendukung</p>
+              </div>
+              <button type="button" onclick="window.print()"
+                class="px-3.5 py-2 rounded-xl bg-scout-dark text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-scout-gold"></i>
+                <span>Cetak ST</span>
+              </button>
+            </div>
+
+            <form onsubmit="savePertemuanSuratTugas(event, '${ptm.id}')" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nomor Surat Tugas <span class="text-red-600">*</span></label>
+                  <input type="text" id="ptm-st-nomor" required value="${escapeHtml(st.nomor)}"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm font-semibold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Tanggal Surat Tugas <span class="text-red-600">*</span></label>
+                  <input type="date" id="ptm-st-tanggal" required value="${escapeHtml(st.tanggal)}"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Pejabat Penandatangan / Kapusdiklatcab</label>
+                <input type="text" id="ptm-st-penandatangan" required value="${escapeHtml(st.penandatangan || appData.profile.namaKapus)}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Dasar / Perihal Penugasan</label>
+                <input type="text" id="ptm-st-perihal" value="${escapeHtml(st.perihal)}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Daftar Personel yang Ditugaskan (Panitia / Narasumber)</label>
+                <textarea id="ptm-st-personel" rows="4" placeholder="Tulis satu nama/jabatan per baris..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-xs leading-relaxed">${escapeHtml(st.personel)}</textarea>
+              </div>
+
+              <div class="p-4 rounded-xl bg-scout-cream/70 border border-dashed border-scout-khaki">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <p class="text-xs font-bold text-scout-dark">Upload Lampiran Surat Tugas / SK (PDF / Gambar / Doc)</p>
+                    <p class="text-[11px] text-gray-500">Maksimal ukuran file 2 MB per lampiran</p>
+                  </div>
+                  <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-bold inline-flex items-center gap-1.5 self-start">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 text-scout-gold"></i>
+                    <span>Pilih File Lampiran</span>
+                    <input type="file" onchange="uploadPertemuanStAttachment(event, '${ptm.id}')" class="hidden" />
+                  </label>
+                </div>
+
+                <div class="mt-3 space-y-2">
+                  ${st.attachments.map(att => `
+                    <div class="flex items-center justify-between p-2.5 rounded-lg bg-white border border-scout-sand text-xs">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <i data-lucide="file-check-2" class="w-4 h-4 text-scout-forest shrink-0"></i>
+                        <span class="font-bold text-scout-dark truncate">${escapeHtml(att.name)}</span>
+                        <span class="text-[10px] text-gray-400 shrink-0">(${escapeHtml(att.sizeLabel || 'File')})</span>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <a href="${att.dataUrl}" download="${escapeHtml(att.name)}"
+                          class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[11px] hover:bg-emerald-100">
+                          Unduh
+                        </a>
+                        <button type="button" onclick="deletePertemuanStAttachment('${ptm.id}', '${att.id}')"
+                          class="p-1 rounded bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                    </div>
+                  `).join('') || '<p class="text-[11px] text-gray-500 italic">Belum ada berkas lampiran yang diunggah.</p>'}
+                </div>
+              </div>
+
+              <div class="pt-2 flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-scout-dark hover:bg-scout-brown text-white font-bold text-xs flex items-center gap-2">
+                  <i data-lucide="save" class="w-4 h-4 text-scout-gold"></i>
+                  <span>Simpan Surat Tugas</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div id="print-area" class="lg:col-span-5 bg-white rounded-2xl p-6 border border-scout-sand shadow-scout text-xs">
+            <div class="flex items-center gap-3 pb-3 border-b-2 border-scout-dark">
+              <div class="w-12 h-12 shrink-0">${getLogoHtml()}</div>
+              <div class="text-center flex-1">
+                <p class="text-[10px] font-bold uppercase text-scout-brown">Gerakan Pramuka Kwartir Cabang Kabupaten Tangerang</p>
+                <h5 class="font-serif font-black text-sm text-scout-dark">PUSDIKLATCAB TANGERANG</h5>
+                <p class="text-[9px] text-gray-500">${escapeHtml(appData.profile.alamat)}</p>
+              </div>
+            </div>
+
+            <div class="text-center my-4">
+              <h5 class="font-extrabold underline uppercase text-sm text-scout-dark">SURAT TUGAS</h5>
+              <p class="text-[11px] text-gray-600 mt-0.5">Nomor: ${escapeHtml(st.nomor || '-')}</p>
+            </div>
+
+            <p class="leading-relaxed text-gray-800 mb-3">
+              Kepala Pusat Pendidikan dan Pelatihan Cabang (Pusdiklatcab) Tangerang menugaskan kepada nama-nama personel berikut untuk bertugas sebagai Panitia Pelaksana / Narasumber pada kegiatan <strong>${escapeHtml(ptm.nama)}</strong>:
+            </p>
+
+            <div class="p-3 rounded-xl bg-scout-cream/60 border border-scout-sand mb-3 space-y-1">
+              <p><strong>Hari / Tanggal:</strong> ${escapeHtml(ptm.hari || '-')}, ${escapeHtml(formatDateRangeIndo(ptm.tanggal))}</p>
+              <p><strong>Tempat:</strong> ${escapeHtml(ptm.lokasi)}</p>
+            </div>
+
+            <div class="mb-4">
+              <p class="font-bold text-scout-dark mb-1">Personel yang Ditugaskan:</p>
+              <ol class="list-decimal pl-5 space-y-1 text-gray-800">
+                ${(st.personel || '').split('\n').filter(Boolean).map(line => `<li>${escapeHtml(line)}</li>`).join('') || '<li>Belum ada personel diinput</li>'}
+              </ol>
+            </div>
+
+            <div class="mt-6 flex justify-end">
+              <div class="text-center w-52">
+                <p>Tangerang, ${formatDateIndo(st.tanggal)}</p>
+                <p class="font-bold mt-0.5">Kepala Pusdiklatcab Tangerang,</p>
+                <div class="h-12 flex items-center justify-center text-[9px] italic text-gray-400">[Tertanda]</div>
+                <p class="font-extrabold underline">${escapeHtml(st.penandatangan || appData.profile.namaKapus)}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function savePertemuanSuratTugas(e, ptmId) {
+      e.preventDefault();
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      detail.suratTugas.nomor = document.getElementById('ptm-st-nomor').value.trim();
+      detail.suratTugas.tanggal = document.getElementById('ptm-st-tanggal').value;
+      detail.suratTugas.penandatangan = document.getElementById('ptm-st-penandatangan').value.trim();
+      detail.suratTugas.perihal = document.getElementById('ptm-st-perihal').value.trim();
+      detail.suratTugas.personel = document.getElementById('ptm-st-personel').value.trim();
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+      showToast('Data Surat Tugas berhasil disimpan!', 'success');
+    }
+
+    function uploadPertemuanStAttachment(e, ptmId) {
+      if (guardPelatihWriteAction()) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('Ukuran lampiran maksimal 2 MB.', 'error');
+        return;
+      }
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        detail.suratTugas.attachments.push({
+          id: generateId('att_ptm'),
+          name: file.name,
+          sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          dataUrl: ev.target.result
+        });
+        saveAppData();
+        pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+        renderPertemuanDetailView(document.getElementById('main-content'));
+        lucide.createIcons();
+        showToast(`Lampiran "${file.name}" berhasil diunggah!`, 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function deletePertemuanStAttachment(ptmId, attId) {
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      detail.suratTugas.attachments = detail.suratTugas.attachments.filter(a => a.id !== attId);
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+      showToast('Lampiran surat tugas dihapus.', 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // SUB-TAB 3: ABSEN PESERTA (TANPA KOLOM/FITUR KELULUSAN PESERTA)
+    // -------------------------------------------------------------------------
+    function renderPertemuanTabAbsensi(ptm, detail, pesertaList) {
+      const subTab = uiState.pertemuanAttendanceRoleTab || 'peserta';
+      const statusOptions = ['Hadir', 'Izin', 'Sakit', 'Alpa'];
+
+      let rowsHtml = '';
+      if (subTab === 'peserta') {
+        rowsHtml = pesertaList.map((p, idx) => {
+          const curStatus = detail.attendanceStatus[p.id] || 'Hadir';
+          const ttlText = formatTempatTanggalLahir(p.tempatLahir, p.tanggalLahir);
+          return `
+            <tr class="hover:bg-scout-cream/40">
+              <td class="py-3 px-4 font-semibold text-gray-500">${idx + 1}</td>
+              <td class="py-2.5 px-3">
+                ${renderParticipant4x6AvatarHtml(p, 'w-9 h-[54px]', true)}
+              </td>
+              <td class="py-3 px-4 whitespace-nowrap font-mono font-bold text-scout-brown">
+                ${escapeHtml(p.nta || '-')}
+              </td>
+              <td class="py-3 px-4">
+                <p class="font-bold text-scout-dark">${escapeHtml(p.nama)}</p>
+                <p class="text-[10px] text-gray-500">${escapeHtml(p.gender || 'Putra')}</p>
+              </td>
+              <td class="py-3 px-4 whitespace-nowrap text-gray-700 font-medium">${escapeHtml(ttlText)}</td>
+              <td class="py-3 px-4 text-gray-600">${escapeHtml(p.pangkalan || '-')} (Kwarran ${escapeHtml(p.kwarran || '-')})</td>
+              <td class="py-3 px-4">${renderGolonganBadge(p.golongan || 'Penggalang')}</td>
+              <td class="py-3 px-4">
+                <div class="flex flex-wrap gap-1 no-print">
+                  ${statusOptions.map(st => `
+                    <button type="button" onclick="setPertemuanPersonAttendance('${ptm.id}', 'peserta', '${p.id}', '${st}')"
+                      class="px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
+                        curStatus === st ? getAttendanceBtnActiveClass(st) : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                      }">
+                      ${st}
+                    </button>
+                  `).join('')}
+                </div>
+                <span class="hidden print:inline font-bold">${curStatus}</span>
+              </td>
+              <td class="py-3 px-4 text-right whitespace-nowrap no-print">
+                <button type="button" onclick="openPertemuanParticipantModal('${ptm.id}', '${p.id}')"
+                  class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mr-1" title="Edit Peserta">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="deletePertemuanParticipant('${ptm.id}', '${p.id}')"
+                  class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200" title="Hapus Peserta">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('') || `<tr><td colspan="9" class="py-8 text-center text-gray-500">Belum ada peserta terdaftar pada kegiatan ini.</td></tr>`;
+      } else {
+        const staffList = detail.panitiaList || [];
+        rowsHtml = staffList.map((stf, idx) => {
+          const curStatus = stf.statusHadir || 'Hadir';
+          return `
+            <tr class="hover:bg-scout-cream/40">
+              <td class="py-3 px-4 font-semibold text-gray-500">${idx + 1}</td>
+              <td class="py-3 px-4 font-bold text-scout-dark">${escapeHtml(stf.nama)}</td>
+              <td class="py-3 px-4 text-gray-700 font-medium">${escapeHtml(stf.jabatan || '-')}</td>
+              <td class="py-3 px-4">
+                <div class="flex flex-wrap gap-1.5 no-print">
+                  ${statusOptions.map(st => `
+                    <button type="button" onclick="setPertemuanPersonAttendance('${ptm.id}', 'panitia', '${stf.id}', '${st}')"
+                      class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                        curStatus === st ? getAttendanceBtnActiveClass(st) : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                      }">
+                      ${st}
+                    </button>
+                  `).join('')}
+                </div>
+                <span class="hidden print:inline font-bold">${curStatus}</span>
+              </td>
+              <td class="py-3 px-4 text-right no-print">
+                <button type="button" onclick="deletePertemuanStaff('${ptm.id}', '${stf.id}')"
+                  class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200" title="Hapus Panitia">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('') || `<tr><td colspan="5" class="py-8 text-center text-gray-500">Belum ada personel panitia ditambahkan.</td></tr>`;
+      }
+
+      return `
+        <div id="print-area" class="bg-white rounded-2xl border border-scout-sand shadow-scout overflow-hidden">
+          <div class="p-5 border-b border-scout-sand/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
+            <div class="inline-flex flex-wrap p-1.5 rounded-2xl bg-scout-cream border border-scout-sand gap-1">
+              <button type="button" onclick="uiState.pertemuanAttendanceRoleTab = 'peserta'; renderPertemuanDetailView(document.getElementById('main-content')); lucide.createIcons();"
+                class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${subTab === 'peserta' ? 'bg-scout-dark text-white' : 'text-scout-brown hover:bg-white/70'}">
+                Absen Peserta (${pesertaList.length})
+              </button>
+              <button type="button" onclick="uiState.pertemuanAttendanceRoleTab = 'panitia'; renderPertemuanDetailView(document.getElementById('main-content')); lucide.createIcons();"
+                class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${subTab === 'panitia' ? 'bg-scout-dark text-white' : 'text-scout-brown hover:bg-white/70'}">
+                Absen Panitia (${detail.panitiaList.length})
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              ${subTab === 'peserta' ? `
+                <button type="button" onclick="openPertemuanParticipantModal('${ptm.id}')"
+                  class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
+                  <i data-lucide="user-plus" class="w-3.5 h-3.5 text-scout-gold"></i>
+                  <span>+ Tambah Peserta</span>
+                </button>
+              ` : `
+                <button type="button" onclick="openAddPertemuanStaffModal('${ptm.id}')"
+                  class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
+                  <i data-lucide="user-plus" class="w-3.5 h-3.5 text-scout-gold"></i>
+                  <span>Tambah Panitia</span>
+                </button>
+              `}
+              <button type="button" onclick="window.print()"
+                class="px-3.5 py-2 rounded-xl bg-scout-dark hover:bg-scout-brown text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-scout-gold"></i>
+                <span>Cetak Daftar Hadir</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-4 bg-scout-cream/40 border-b border-scout-sand/50">
+            <h4 class="font-extrabold text-sm text-scout-dark uppercase">
+              ${subTab === 'peserta' ? 'Daftar Hadir Peserta Kegiatan' : 'Daftar Hadir Panitia Pelaksana'} — ${escapeHtml(ptm.nama)}
+            </h4>
+            <p class="text-xs text-gray-500">
+              Pelaksanaan: ${escapeHtml(ptm.hari || '')} (${escapeHtml(formatDateRangeIndo(ptm.tanggal))}) • Lokasi: ${escapeHtml(ptm.lokasi)}
+            </p>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-scout-cream text-scout-brown text-[11px] font-extrabold uppercase border-b border-scout-sand">
+                  <th class="py-3 px-4 w-12">No</th>
+                  ${subTab === 'peserta' ? '<th class="py-3 px-3 w-14">Foto 4x6</th>' : ''}
+                  ${subTab === 'peserta' ? '<th class="py-3 px-4">NTA</th>' : ''}
+                  <th class="py-3 px-4">Nama Lengkap</th>
+                  ${subTab === 'peserta' ? '<th class="py-3 px-4">Tempat, Tanggal Lahir</th>' : ''}
+                  <th class="py-3 px-4">${subTab === 'peserta' ? 'Pangkalan / Kwarran' : 'Jabatan / Tugas'}</th>
+                  ${subTab === 'peserta' ? '<th class="py-3 px-4">Golongan</th>' : ''}
+                  <th class="py-3 px-4">Status Kehadiran</th>
+                  <th class="py-3 px-4 text-right no-print">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100 text-xs">
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function updatePertemuanParticipantTtlPreview() {
+      const tempat = document.getElementById('ptm-p-tempat')?.value || '';
+      const tgl = document.getElementById('ptm-p-tgl')?.value || '';
+      const previewEl = document.getElementById('ptm-p-ttl-preview');
+      if (previewEl) {
+        previewEl.textContent = formatTempatTanggalLahir(tempat, tgl);
+      }
+    }
+
+    function openPertemuanParticipantModal(ptmId, participantId = null) {
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      const existing = participantId
+        ? detail.participants.find(p => p.id === participantId)
+        : null;
+
+      uiState.pertemuanParticipantDraftPhoto = existing ? (existing.fotoUrl || '') : '';
+      const initialNta = existing && existing.nta ? formatNtaMask(existing.nta) : '';
+      const initialTempat = existing ? (existing.tempatLahir || '') : '';
+      const initialTanggal = existing ? (existing.tanggalLahir || '') : '';
+
+      openFormModal(
+        existing ? 'Edit Peserta Kegiatan' : 'Tambah Peserta Kegiatan',
+        `
+          <form onsubmit="savePertemuanParticipantModal(event, '${ptmId}', '${participantId || ''}')" class="space-y-4">
+            <div class="p-3.5 rounded-2xl bg-scout-cream/70 border border-dashed border-scout-khaki flex items-center gap-4">
+              <div id="ptm-p-photo-preview" class="w-16 h-24 rounded-xl bg-white border-2 border-scout-gold/80 shadow-xs overflow-hidden flex flex-col items-center justify-center shrink-0">
+                ${uiState.pertemuanParticipantDraftPhoto
+                  ? `<img src="${uiState.pertemuanParticipantDraftPhoto}" alt="Pas Foto 4x6" class="w-full h-full object-cover" />`
+                  : `<i data-lucide="camera" class="w-5 h-5 text-scout-medium"></i><span class="text-[9px] font-bold text-gray-500 mt-0.5">4x6</span>`}
+              </div>
+              <div class="flex-1">
+                <p class="text-xs font-extrabold text-scout-dark">Pas Foto Peserta Ukuran 4x6 <span class="text-gray-400 font-normal">(Opsional)</span></p>
+                <p class="text-[11px] text-gray-500 mt-0.5">Otomatis disesuaikan ke proporsi standar 4x6.</p>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-scout-dark hover:bg-scout-brown text-white text-xs font-bold inline-flex items-center gap-1.5 transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 text-scout-gold"></i>
+                    <span>Pilih Foto 4x6</span>
+                    <input type="file" accept="image/*" onchange="handlePertemuanParticipantPhotoUpload(event)" class="hidden" />
+                  </label>
+                  <button type="button" id="ptm-p-remove-photo-btn" onclick="removePertemuanParticipantDraftPhoto()"
+                    class="${uiState.pertemuanParticipantDraftPhoto ? '' : 'hidden'} px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold">
+                    Hapus Foto
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+              <div class="sm:col-span-5">
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">NTA (Nomor Tanda Anggota) <span class="text-red-600">*</span></label>
+                <input type="text" id="ptm-p-nta" required inputmode="numeric" maxlength="20"
+                  pattern="\\d{2}\\.\\d{2}\\.\\d{2}\\.\\d{6}\\.\\d{4}"
+                  value="${escapeHtml(initialNta)}"
+                  oninput="handleNtaInputMask(this)"
+                  placeholder="28.04.01.000123.0001"
+                  title="Format wajib 16 digit angka: ##.##.##.######.####"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm font-mono font-semibold" />
+                <p class="text-[10px] text-gray-500 mt-1">Pola: <code class="font-mono font-bold text-scout-brown">##.##.##.######.####</code></p>
+              </div>
+              <div class="sm:col-span-7">
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nama Lengkap & Gelar <span class="text-red-600">*</span></label>
+                <input type="text" id="ptm-p-nama" required value="${existing ? escapeHtml(existing.nama) : ''}" placeholder="Contoh: Kak Budi Santoso, S.Pd."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-scout-cream/50 border border-scout-sand/80 space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Tempat Lahir <span class="text-red-600">*</span></label>
+                  <input type="text" id="ptm-p-tempat" required value="${escapeHtml(initialTempat)}"
+                    oninput="updatePertemuanParticipantTtlPreview()"
+                    placeholder="Contoh: Tangerang"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-white text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Tanggal Lahir <span class="text-red-600">*</span></label>
+                  <input type="date" id="ptm-p-tgl" required value="${escapeHtml(initialTanggal)}"
+                    onchange="updatePertemuanParticipantTtlPreview()"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-white text-sm" />
+                </div>
+              </div>
+              <p class="text-[11px] text-scout-medium">
+                Format TTL Indonesia: <strong id="ptm-p-ttl-preview" class="text-scout-dark">${escapeHtml(formatTempatTanggalLahir(initialTempat, initialTanggal))}</strong>
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Jenis Kelamin</label>
+                <select id="ptm-p-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm bg-white">
+                  <option value="Putra" ${existing && existing.gender === 'Putra' ? 'selected' : ''}>Putra</option>
+                  <option value="Putri" ${existing && existing.gender === 'Putri' ? 'selected' : ''}>Putri</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Golongan</label>
+                <select id="ptm-p-golongan" class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm bg-white">
+                  ${GOLONGAN_OPTIONS.map(g => `<option value="${g}" ${existing && existing.golongan === g ? 'selected' : ''}>${g}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Asal Kwarran</label>
+                <select id="ptm-p-kwarran" class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm bg-white">
+                  ${KWARRAN_LIST.map(kw => `<option value="${kw}" ${existing && existing.kwarran === kw ? 'selected' : ''}>${kw}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nama Pangkalan / Gugus Depan <span class="text-red-600">*</span></label>
+              <input type="text" id="ptm-p-pangkalan" required value="${existing ? escapeHtml(existing.pangkalan || '') : ''}" placeholder="Contoh: SDN Tigaraksa 01"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+            </div>
+
+            <div class="pt-3 flex justify-end gap-2 border-t border-gray-100">
+              <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl bg-gray-100 text-xs font-bold text-gray-700">Batal</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-scout-forest text-white text-xs font-bold">
+                ${existing ? 'Simpan Perubahan' : 'Simpan Peserta'}
+              </button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    function handlePertemuanParticipantPhotoUpload(event) {
+      if (guardPelatihWriteAction()) return;
+      const file = event.target.files[0];
+      if (!file) return;
+      processImageFileTo4x6DataUrl(file, (compressedDataUrl) => {
+        uiState.pertemuanParticipantDraftPhoto = compressedDataUrl;
+        const previewEl = document.getElementById('ptm-p-photo-preview');
+        const removeBtn = document.getElementById('ptm-p-remove-photo-btn');
+        if (previewEl) {
+          previewEl.innerHTML = `<img src="${compressedDataUrl}" alt="Pas Foto 4x6" class="w-full h-full object-cover" />`;
+        }
+        if (removeBtn) {
+          removeBtn.classList.remove('hidden');
+        }
+        showToast('Pas foto 4x6 peserta siap disimpan!', 'info');
+      });
+    }
+
+    function removePertemuanParticipantDraftPhoto() {
+      uiState.pertemuanParticipantDraftPhoto = '';
+      const previewEl = document.getElementById('ptm-p-photo-preview');
+      const removeBtn = document.getElementById('ptm-p-remove-photo-btn');
+      if (previewEl) {
+        previewEl.innerHTML = `<i data-lucide="camera" class="w-5 h-5 text-scout-medium"></i><span class="text-[9px] font-bold text-gray-500 mt-0.5">4x6</span>`;
+        lucide.createIcons();
+      }
+      if (removeBtn) {
+        removeBtn.classList.add('hidden');
+      }
+    }
+
+    function savePertemuanParticipantModal(e, ptmId, participantId = '') {
+      e.preventDefault();
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      const prev = participantId ? detail.participants.find(p => p.id === participantId) : null;
+
+      const ntaFormatted = formatNtaMask(document.getElementById('ptm-p-nta').value);
+      if (!isValidNtaPattern(ntaFormatted)) {
+        showToast('NTA wajib diisi lengkap 16 digit sesuai pola ##.##.##.######.####', 'error');
+        return;
+      }
+
+      const payload = {
+        ...(prev || {}),
+        id: participantId || generateId('ptmp'),
+        nta: ntaFormatted,
+        nama: document.getElementById('ptm-p-nama').value.trim(),
+        tempatLahir: document.getElementById('ptm-p-tempat').value.trim(),
+        tanggalLahir: document.getElementById('ptm-p-tgl').value,
+        gender: document.getElementById('ptm-p-gender').value,
+        golongan: document.getElementById('ptm-p-golongan').value,
+        kwarran: document.getElementById('ptm-p-kwarran').value,
+        pangkalan: document.getElementById('ptm-p-pangkalan').value.trim(),
+        fotoUrl: uiState.pertemuanParticipantDraftPhoto || ''
+      };
+
+      if (participantId) {
+        const idx = detail.participants.findIndex(p => p.id === participantId);
+        if (idx !== -1) detail.participants[idx] = payload;
+        showToast('Data peserta berhasil diperbarui.', 'success');
+      } else {
+        detail.participants.push(payload);
+        ptm.terdaftar = Math.max(ptm.terdaftar || 0, detail.participants.length);
+        showToast('Peserta baru berhasil ditambahkan.', 'success');
+      }
+
+      uiState.pertemuanParticipantDraftPhoto = '';
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      pushRecordToGoogleSheet('pertemuan', 'upsert', ptm);
+      if (ptm.status === 'Selesai') {
+        syncAllDataToGoogleSheet();
+      }
+      closeFormModal();
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+    }
+
+    function deletePertemuanParticipant(ptmId, participantId) {
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      detail.participants = detail.participants.filter(p => p.id !== participantId);
+      delete detail.attendanceStatus[participantId];
+      ptm.terdaftar = detail.participants.length;
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      pushRecordToGoogleSheet('pertemuan', 'upsert', ptm);
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+      showToast('Peserta dihapus dari daftar kegiatan.', 'info');
+    }
+
+    function setPertemuanPersonAttendance(ptmId, category, personId, status) {
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      if (category === 'peserta') {
+        detail.attendanceStatus[personId] = status;
+      } else {
+        const item = (detail.panitiaList || []).find(x => x.id === personId);
+        if (item) item.statusHadir = status;
+      }
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+    }
+
+    function openAddPertemuanStaffModal(ptmId) {
+      if (guardPelatihWriteAction()) return;
+      openFormModal(
+        'Tambah Personel Panitia Pelaksana',
+        `
+          <form onsubmit="savePertemuanStaffModal(event, '${ptmId}')" class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nama Lengkap & Gelar <span class="text-red-600">*</span></label>
+              <input type="text" id="ptm-stf-nama" required placeholder="Contoh: Kak H. Mulyadi, S.Pd."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Jabatan / Penugasan <span class="text-red-600">*</span></label>
+              <input type="text" id="ptm-stf-jabatan" required placeholder="Contoh: Sekretaris / Seksi Acara"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+            </div>
+            <div class="pt-3 flex justify-end gap-2 border-t border-gray-100">
+              <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl bg-gray-100 text-xs font-bold text-gray-700">Batal</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-scout-forest text-white text-xs font-bold">Simpan Panitia</button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    function savePertemuanStaffModal(e, ptmId) {
+      e.preventDefault();
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      detail.panitiaList.push({
+        id: generateId('pnt_ptm'),
+        nama: document.getElementById('ptm-stf-nama').value.trim(),
+        jabatan: document.getElementById('ptm-stf-jabatan').value.trim(),
+        statusHadir: 'Hadir',
+        catatan: ''
+      });
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      closeFormModal();
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+      showToast('Personel panitia berhasil ditambahkan ke daftar hadir.', 'success');
+    }
+
+    function deletePertemuanStaff(ptmId, staffId) {
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      detail.panitiaList = detail.panitiaList.filter(x => x.id !== staffId);
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+      showToast('Personel panitia dihapus dari daftar.', 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // SUB-TAB 4: JADWAL / RUNDOWN PERTEMUAN DAN PENGEMBANGAN KAPASITAS
+    // -------------------------------------------------------------------------
+    function renderPertemuanTabRundown(ptm, detail) {
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-4 space-y-5 no-print">
+            <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout">
+              <h4 class="text-sm font-extrabold text-scout-dark mb-3 flex items-center gap-2">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-scout-forest"></i>
+                <span>Tambah Sesi Jadwal Kegiatan</span>
+              </h4>
+              <form onsubmit="addPertemuanRundownItem(event, '${ptm.id}')" class="space-y-3">
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-scout-brown mb-1">Hari / Sesi Ke- *</label>
+                  <input type="text" id="ptm-rnd-sesi" required placeholder="Contoh: Hari Ke-1 / Sesi 3"
+                    class="w-full px-3 py-2 rounded-xl border border-scout-sand text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-scout-brown mb-1">Waktu / Jam *</label>
+                  <input type="text" id="ptm-rnd-waktu" required placeholder="Contoh: 13.00 - 15.00 WIB"
+                    class="w-full px-3 py-2 rounded-xl border border-scout-sand text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-scout-brown mb-1">Materi / Kegiatan *</label>
+                  <input type="text" id="ptm-rnd-materi" required placeholder="Contoh: Forum Diskusi & Gelang Ajar"
+                    class="w-full px-3 py-2 rounded-xl border border-scout-sand text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-scout-brown mb-1">Narasumber / Pemateri *</label>
+                  <input type="text" id="ptm-rnd-narasumber" required placeholder="Nama Narasumber / Pelatih"
+                    class="w-full px-3 py-2 rounded-xl border border-scout-sand text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-scout-brown mb-1">Keterangan</label>
+                  <input type="text" id="ptm-rnd-ket" placeholder="Contoh: Aula Utama / Lapangan"
+                    class="w-full px-3 py-2 rounded-xl border border-scout-sand text-xs" />
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-bold">
+                  Simpan ke Jadwal
+                </button>
+              </form>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout">
+              <h4 class="text-sm font-extrabold text-scout-dark mb-1">Upload Berkas Jadwal (PDF/Excel/Doc)</h4>
+              <p class="text-[11px] text-gray-500 mb-3">Unggah dokumen jadwal resmi yang siap dibagikan</p>
+              <label class="w-full cursor-pointer py-2.5 px-3 rounded-xl bg-scout-cream hover:bg-scout-sand/50 border border-dashed border-scout-khaki text-xs font-bold text-scout-dark flex items-center justify-center gap-2">
+                <i data-lucide="upload-cloud" class="w-4 h-4 text-scout-forest"></i>
+                <span>Unggah File Jadwal</span>
+                <input type="file" onchange="uploadPertemuanRundownFile(event, '${ptm.id}')" class="hidden" />
+              </label>
+
+              <div class="mt-3 space-y-2">
+                ${detail.rundownFiles.map(f => `
+                  <div class="flex items-center justify-between p-2 rounded-lg bg-scout-cream/60 border border-scout-sand text-xs">
+                    <span class="font-semibold text-scout-dark truncate max-w-[150px]">${escapeHtml(f.name)}</span>
+                    <div class="flex items-center gap-1">
+                      <a href="${f.dataUrl}" download="${escapeHtml(f.name)}" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold text-[10px]">Unduh</a>
+                      <button type="button" onclick="deletePertemuanRundownFile('${ptm.id}', '${f.id}')" class="p-1 text-red-600">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+                `).join('') || '<p class="text-[11px] text-gray-400 italic">Belum ada file jadwal diunggah.</p>'}
+              </div>
+            </div>
+          </div>
+
+          <div id="print-area" class="lg:col-span-8 bg-white rounded-2xl border border-scout-sand shadow-scout overflow-hidden">
+            <div class="p-5 border-b border-scout-sand/70 flex items-center justify-between">
+              <div>
+                <h4 class="text-base font-extrabold text-scout-dark">Jadwal Pelaksanaan Kegiatan</h4>
+                <p class="text-xs text-gray-500">${escapeHtml(ptm.nama)} • ${escapeHtml(formatDateRangeIndo(ptm.tanggal))}</p>
+              </div>
+              <button type="button" onclick="window.print()"
+                class="px-3.5 py-2 rounded-xl bg-scout-dark text-white text-xs font-bold flex items-center gap-1.5 no-print">
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-scout-gold"></i>
+                <span>Cetak Jadwal</span>
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-scout-cream text-scout-brown text-[11px] font-extrabold uppercase border-b border-scout-sand">
+                    <th class="py-3 px-4">Hari / Sesi</th>
+                    <th class="py-3 px-4">Waktu</th>
+                    <th class="py-3 px-4">Materi / Kegiatan</th>
+                    <th class="py-3 px-4">Narasumber / Pemateri</th>
+                    <th class="py-3 px-4">Keterangan</th>
+                    <th class="py-3 px-4 text-right no-print">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-xs">
+                  ${detail.rundown.map(r => `
+                    <tr class="hover:bg-scout-cream/40">
+                      <td class="py-3 px-4 font-bold text-scout-dark whitespace-nowrap">${escapeHtml(r.sesi)}</td>
+                      <td class="py-3 px-4 whitespace-nowrap text-gray-700 font-medium">${escapeHtml(r.waktu)}</td>
+                      <td class="py-3 px-4 font-semibold text-gray-900">${escapeHtml(r.materi)}</td>
+                      <td class="py-3 px-4 text-scout-brown font-medium">${escapeHtml(r.narasumber)}</td>
+                      <td class="py-3 px-4 text-gray-500">${escapeHtml(r.keterangan || '-')}</td>
+                      <td class="py-3 px-4 text-right no-print">
+                        <button type="button" onclick="deletePertemuanRundownItem('${ptm.id}', '${r.id}')"
+                          class="p-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="6" class="py-8 text-center text-gray-500">Belum ada sesi jadwal yang ditambahkan.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function addPertemuanRundownItem(e, ptmId) {
+      e.preventDefault();
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      detail.rundown.push({
+        id: generateId('rnd_ptm'),
+        sesi: document.getElementById('ptm-rnd-sesi').value.trim(),
+        waktu: document.getElementById('ptm-rnd-waktu').value.trim(),
+        materi: document.getElementById('ptm-rnd-materi').value.trim(),
+        narasumber: document.getElementById('ptm-rnd-narasumber').value.trim(),
+        keterangan: document.getElementById('ptm-rnd-ket').value.trim()
+      });
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+      showToast('Sesi jadwal kegiatan berhasil ditambahkan!', 'success');
+    }
+
+    function deletePertemuanRundownItem(ptmId, rndId) {
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      detail.rundown = detail.rundown.filter(r => r.id !== rndId);
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+      showToast('Sesi jadwal kegiatan dihapus.', 'info');
+    }
+
+    function uploadPertemuanRundownFile(e, ptmId) {
+      if (guardPelatihWriteAction()) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('Ukuran file maksimal 2 MB.', 'error');
+        return;
+      }
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        detail.rundownFiles.push({
+          id: generateId('rf_ptm'),
+          name: file.name,
+          dataUrl: ev.target.result
+        });
+        saveAppData();
+        pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+        renderPertemuanDetailView(document.getElementById('main-content'));
+        lucide.createIcons();
+        showToast(`File jadwal "${file.name}" berhasil diunggah!`, 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function deletePertemuanRundownFile(ptmId, fileId) {
+      if (guardPelatihWriteAction()) return;
+      const ptm = (appData.pertemuan || []).find(p => p.id === ptmId);
+      if (!ptm) return;
+      const detail = ensurePertemuanDetailRecord(ptm);
+      detail.rundownFiles = detail.rundownFiles.filter(f => f.id !== fileId);
+      saveAppData();
+      pushRecordToGoogleSheet('pertemuanDetails', 'upsert', detail, { pertemuanId: ptmId });
+      renderPertemuanDetailView(document.getElementById('main-content'));
+      lucide.createIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // SUB-TAB 5: PUSAT CETAK DOKUMEN (KHUSUS SERTIFIKAT KEGIATAN, BUKAN IJAZAH)
+    // -------------------------------------------------------------------------
+    function renderPertemuanTabCetakResmi(ptm, detail, pesertaList) {
+      const personOptions = pesertaList.map(p => ({
+        id: p.id,
+        nta: p.nta || '-',
+        nama: p.nama,
+        sub: `${p.nta ? `NTA ${p.nta} • ` : ''}${p.pangkalan || '-'} • Kwarran ${p.kwarran || '-'}`,
+        tempatLahir: p.tempatLahir || 'Tangerang',
+        tanggalLahir: p.tanggalLahir || '1993-01-01',
+        golongan: p.golongan || 'Penggalang',
+        pangkalan: p.pangkalan || '-',
+        kwarran: p.kwarran || 'Tigaraksa',
+        fotoUrl: p.fotoUrl || ''
+      }));
+
+      let selectedPerson = personOptions.find(x => x.id === uiState.pertemuanPrintTargetId) || personOptions[0] || {
+        id: 'placeholder',
+        nta: '28.04.00.000000.0000',
+        nama: 'Nama Peserta Kegiatan',
+        sub: 'Gugus Depan / Kwarran',
+        tempatLahir: 'Tangerang',
+        tanggalLahir: '1994-05-10',
+        golongan: 'Penggalang',
+        pangkalan: 'SDN / SMPN Kab. Tangerang',
+        kwarran: 'Tigaraksa',
+        fotoUrl: ''
+      };
+      if (personOptions.length && !personOptions.some(x => x.id === uiState.pertemuanPrintTargetId)) {
+        uiState.pertemuanPrintTargetId = selectedPerson.id;
+      }
+
+      const todayIndo = getTodayDateIndo(false);
+      const formattedEventDate = formatDateRangeIndo(ptm.tanggal);
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-scout-sand shadow-scout h-fit space-y-4 no-print">
+            <div>
+              <h4 class="text-base font-extrabold text-scout-dark">Pusat Cetak Dokumen</h4>
+              <p class="text-xs text-gray-500 mt-0.5">Cetak <strong>Sertifikat Kegiatan</strong> resmi untuk peserta Pertemuan & Pengembangan Kapasitas</p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-scout-forest text-white text-xs font-extrabold flex items-center gap-2.5 border border-scout-forest shadow-xs">
+              <i data-lucide="award" class="w-4 h-4 text-scout-gold"></i>
+              <span>Sertifikat Kegiatan Peserta</span>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-scout-brown mb-1">
+                Pilih Nama Peserta Kegiatan
+              </label>
+              <select onchange="uiState.pertemuanPrintTargetId = this.value; renderPertemuanDetailView(document.getElementById('main-content')); lucide.createIcons();"
+                class="w-full px-3 py-2 rounded-xl border border-scout-sand text-xs font-bold bg-white">
+                ${personOptions.map(opt => `
+                  <option value="${opt.id}" ${opt.id === selectedPerson.id ? 'selected' : ''}>
+                    ${escapeHtml(opt.nama)} (${escapeHtml(opt.sub)})
+                  </option>
+                `).join('') || '<option value="">Belum ada peserta terdaftar</option>'}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-scout-brown mb-1">Nomor Seri Sertifikat</label>
+              <input type="text" value="${escapeHtml(uiState.pertemuanPrintNomorSurat)}"
+                oninput="uiState.pertemuanPrintNomorSurat = this.value; renderPertemuanDetailView(document.getElementById('main-content')); lucide.createIcons();"
+                class="w-full px-3 py-2 rounded-xl border border-scout-sand text-xs font-semibold" />
+            </div>
+
+            <button type="button" onclick="window.print()"
+              class="w-full py-3 px-4 rounded-xl bg-scout-dark hover:bg-scout-brown text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-md transition">
+              <i data-lucide="printer" class="w-4 h-4 text-scout-gold"></i>
+              <span>Cetak / Print Sertifikat PDF</span>
+            </button>
+          </div>
+
+          <div id="print-area" class="lg:col-span-8 bg-white rounded-2xl p-6 sm:p-10 border border-scout-sand shadow-scout ijazah-frame">
+            <div class="border-4 border-double border-scout-dark p-6 sm:p-8 rounded-xl bg-gradient-to-b from-scout-cream/40 via-white to-scout-cream/40">
+              <div class="text-center pb-4 border-b-2 border-scout-gold">
+                <div class="w-16 h-16 mx-auto mb-2">${getLogoHtml()}</div>
+                <p class="text-xs font-extrabold uppercase tracking-widest text-scout-brown">Gerakan Pramuka Kwartir Cabang Kabupaten Tangerang</p>
+                <h2 class="font-serif font-black text-xl sm:text-2xl text-scout-dark tracking-wider mt-1">SERTIFIKAT KEGIATAN</h2>
+                <p class="text-xs font-bold text-scout-forest mt-0.5 uppercase">${escapeHtml(ptm.nama)}</p>
+                <p class="text-[11px] text-gray-600 mt-1">Nomor Sertifikat: <strong>${escapeHtml(uiState.pertemuanPrintNomorSurat)}</strong></p>
+              </div>
+
+              <div class="my-6 text-center space-y-3 text-xs sm:text-sm">
+                <p class="text-gray-700">Kwartir Cabang Gerakan Pramuka Kabupaten Tangerang melalui Pusat Pendidikan dan Pelatihan Cabang (Pusdiklatcab) memberikan Sertifikat kepada:</p>
+                <h3 class="font-serif font-black text-xl sm:text-2xl text-scout-dark underline decoration-scout-gold decoration-2 py-1">
+                  ${escapeHtml(selectedPerson.nama)}
+                </h3>
+                <p class="text-gray-700">
+                  Nomor Tanda Anggota (NTA): <strong class="font-mono">${escapeHtml(selectedPerson.nta || '-')}</strong><br/>
+                  Tempat, Tanggal Lahir: <strong>${escapeHtml(formatTempatTanggalLahir(selectedPerson.tempatLahir, selectedPerson.tanggalLahir))}</strong><br/>
+                  Pangkalan: <strong>${escapeHtml(selectedPerson.pangkalan)}</strong> — Kwartir Ranting <strong>${escapeHtml(selectedPerson.kwarran)}</strong>
+                </p>
+                <div class="inline-block px-6 py-1.5 rounded-full bg-scout-dark text-scout-gold font-extrabold text-xs tracking-widest uppercase border border-scout-gold">
+                  SEBAGAI PESERTA KEGIATAN
+                </div>
+                <p class="max-w-2xl mx-auto leading-relaxed text-gray-800 pt-1">
+                  Telah berpartisipasi aktif dalam kegiatan <strong>${escapeHtml(ptm.nama)}</strong> Tahun <strong>${escapeHtml(ptm.tahun || '2026')}</strong> (Golongan <strong>${escapeHtml(selectedPerson.golongan)}</strong>) yang diselenggarakan pada hari <strong>${escapeHtml(ptm.hari || '-')}</strong>, tanggal <strong>${escapeHtml(formattedEventDate)}</strong> bertempat di <strong>${escapeHtml(ptm.lokasi)}</strong>.
+                </p>
+              </div>
+
+              <div class="mt-8 grid grid-cols-12 gap-4 items-end text-xs pt-4">
+                <div class="col-span-4 text-center">
+                  <p class="text-gray-600">Ketua Panitia Pelaksana,</p>
+                  <div class="h-16"></div>
+                  <p class="font-extrabold underline text-scout-dark">${escapeHtml(ptm.panitia || 'Panitia Pusdiklatcab')}</p>
+                </div>
+                <div class="col-span-4 flex justify-center">
+                  ${selectedPerson.fotoUrl ? `
+                    <div class="w-20 h-[120px] border-2 border-scout-dark overflow-hidden bg-white shadow-xs">
+                      <img src="${selectedPerson.fotoUrl}" alt="Pas Foto 4x6" class="w-full h-full object-cover" />
+                    </div>
+                  ` : `
+                    <div class="w-20 h-[120px] border border-dashed border-gray-400 flex items-center justify-center text-[10px] text-gray-400">
+                      Pas Foto 4x6
+                    </div>
+                  `}
+                </div>
+                <div class="col-span-4 text-center">
+                  <p class="text-gray-600">Tangerang, ${todayIndo}</p>
+                  <p class="font-bold text-scout-dark">Kepala Pusdiklatcab Tangerang,</p>
+                  <div class="h-16"></div>
+                  <p class="font-extrabold underline text-scout-dark">${escapeHtml(appData.profile.namaKapus)}</p>
+                  <p class="text-[11px] text-gray-600">NTA. ${escapeHtml(appData.profile.ntaKapus || '-')}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
     // 11. VIEW: ADMINISTRASI (LIVE SEARCH PARTIAL RENDER + RINGKAS & DOWNLOAD)
     // =========================================================================
     function renderJenisSuratKeluarBadge(jenis) {
@@ -7324,11 +9156,12 @@
       );
     }
 
-    // =========================================================================
+  // =========================================================================
     // 12. VIEW: LAPORAN (EKSPOR CSV & CETAK KOP RESMI PUSDIKLATCAB)
     // =========================================================================
     function renderLaporanView(container) {
       syncGraduatedParticipantsToPotensi(appData);
+      syncCompletedPertemuanToPotensi(appData);
       const scope = getActiveKwarranScope();
       const isKwarran = scope.isKwarran;
       const myKwarran = scope.kwarranName;
@@ -7495,6 +9328,43 @@
             </table>
           ` : ''}
         `;
+      } else if (uiState.laporanType === 'pertemuan') {
+        reportTitle = 'LAPORAN PERTEMUAN DAN PENGEMBANGAN KAPASITAS';
+        const ptmRows = appData.pertemuan || [];
+        tableHtml = `
+          <table class="w-full text-left border-collapse border border-gray-300 text-xs">
+            <thead>
+              <tr class="bg-scout-dark text-white">
+                <th class="border border-gray-300 py-2.5 px-3 w-10">No</th>
+                <th class="border border-gray-300 py-2.5 px-3">Nama Kegiatan</th>
+                <th class="border border-gray-300 py-2.5 px-3 text-center">Tahun</th>
+                <th class="border border-gray-300 py-2.5 px-3">Hari & Tanggal</th>
+                <th class="border border-gray-300 py-2.5 px-3">Lokasi</th>
+                <th class="border border-gray-300 py-2.5 px-3">Panitia</th>
+                <th class="border border-gray-300 py-2.5 px-3 text-center">Peserta</th>
+                <th class="border border-gray-300 py-2.5 px-3">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${ptmRows.map((ptm, i) => {
+                const det = ensurePertemuanDetailRecord(ptm);
+                const actualCount = Math.max(ptm.terdaftar || 0, det.participants.length);
+                return `
+                  <tr class="odd:bg-white even:bg-scout-cream/40">
+                    <td class="border border-gray-300 py-2 px-3 text-center">${i + 1}</td>
+                    <td class="border border-gray-300 py-2 px-3 font-semibold">${escapeHtml(ptm.nama)}</td>
+                    <td class="border border-gray-300 py-2 px-3 text-center font-bold">${escapeHtml(ptm.tahun || '2026')}</td>
+                    <td class="border border-gray-300 py-2 px-3">${escapeHtml(ptm.hari || '-')}, ${escapeHtml(formatDateRangeIndo(ptm.tanggal))}</td>
+                    <td class="border border-gray-300 py-2 px-3">${escapeHtml(ptm.lokasi)}</td>
+                    <td class="border border-gray-300 py-2 px-3">${escapeHtml(ptm.panitia || '-')}</td>
+                    <td class="border border-gray-300 py-2 px-3 text-center font-bold">${actualCount}/${ptm.kuota}</td>
+                    <td class="border border-gray-300 py-2 px-3 font-bold">${escapeHtml(ptm.status)}</td>
+                  </tr>
+                `;
+              }).join('') || '<tr><td colspan="8" class="py-6 text-center text-gray-500">Belum ada data Pertemuan dan Pengembangan Kapasitas.</td></tr>'}
+            </tbody>
+          </table>
+        `;
       } else {
         reportTitle = 'LAPORAN ADMINISTRASI SURAT MASUK & SURAT KELUAR';
         tableHtml = `
@@ -7571,7 +9441,8 @@
               class="px-3.5 py-2.5 rounded-xl border border-scout-sand text-xs font-bold text-scout-dark bg-scout-cream/40">
               <option value="potensi" ${uiState.laporanType === 'potensi' ? 'selected' : ''}>1. Laporan Data Potensi Pembina</option>
               <option value="kursus" ${uiState.laporanType === 'kursus' ? 'selected' : ''}>2. Laporan Pelaksanaan Kursus</option>
-              ${(!isKwarran && !readOnly) ? `<option value="surat" ${uiState.laporanType === 'surat' ? 'selected' : ''}>3. Laporan Administrasi Surat</option>` : ''}
+              ${!isKwarran ? `<option value="pertemuan" ${uiState.laporanType === 'pertemuan' ? 'selected' : ''}>3. Laporan Pertemuan & Pengembangan Kapasitas</option>` : ''}
+              ${(!isKwarran && !readOnly) ? `<option value="surat" ${uiState.laporanType === 'surat' ? 'selected' : ''}>4. Laporan Administrasi Surat</option>` : ''}
             </select>
 
             ${uiState.laporanType === 'potensi' ? `
@@ -7706,6 +9577,25 @@
             csvRows.push([idx + 1, `"${k.nama}"`, `"${k.angkatan}"`, `"${formatDateRangeIndo(k.tanggal)}"`, `"${k.lokasi}"`, k.terdaftar, k.kuota, k.status]);
           });
         }
+      } else if (uiState.laporanType === 'pertemuan') {
+        filename = 'Laporan_Pertemuan_Pengembangan_Kapasitas_Kab_Tangerang.csv';
+        csvRows.push(['No', 'Nama Kegiatan', 'Tahun', 'Hari', 'Tanggal', 'Lokasi', 'Panitia', 'Terdaftar', 'Kuota', 'Status']);
+        (appData.pertemuan || []).forEach((ptm, idx) => {
+          const det = ensurePertemuanDetailRecord(ptm);
+          const actualCount = Math.max(ptm.terdaftar || 0, det.participants.length);
+          csvRows.push([
+            idx + 1,
+            `"${ptm.nama}"`,
+            `"${ptm.tahun || '2026'}"`,
+            `"${ptm.hari || '-'}"`,
+            `"${formatDateRangeIndo(ptm.tanggal)}"`,
+            `"${ptm.lokasi}"`,
+            `"${ptm.panitia || '-'}"`,
+            actualCount,
+            ptm.kuota,
+            ptm.status
+          ]);
+        });
       } else {
         filename = 'Laporan_Administrasi_Surat_Kab_Tangerang.csv';
         csvRows.push(['Jenis', 'Nomor Surat', 'Kategori Surat', 'Tanggal', 'Asal / Tujuan', 'Perihal', 'Status Disposisi / PJ', 'Rincian Tugas Pelatih']);
@@ -9243,6 +11133,7 @@
       syncKwarranCoursesToAdmin(appData);
       syncSuratTugasToCourseAttendance(appData);
       syncGraduatedParticipantsToPotensi(appData);
+      syncCompletedPertemuanToPotensi(appData);
       renderBrandLogos();
       restorePersistedSession();
       lucide.createIcons();
