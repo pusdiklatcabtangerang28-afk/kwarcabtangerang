@@ -3873,7 +3873,14 @@
       return val && val !== '-' ? val : '-';
     }
 
+    function isAdminRoleActive() {
+      return Boolean(currentUser && String(currentUser.role || '').trim().toLowerCase() === 'admin');
+    }
+
     function getPotensiDocPrintCapabilities(jenjangRaw) {
+      if (!isAdminRoleActive()) {
+        return { canPrintShb: false, canPrintShl: false };
+      }
       const jenjang = String(jenjangRaw || '').trim().toUpperCase();
       if (jenjang === 'KMD' || jenjang === 'KML') {
         return { canPrintShb: true, canPrintShl: false };
@@ -3902,6 +3909,7 @@
     }
 
     function buildPotensiConditionalPrintButtonsHtml(item) {
+      if (!isAdminRoleActive()) return '';
       const caps = getPotensiDocPrintCapabilities(item.jenjang);
       if (!caps.canPrintShb && !caps.canPrintShl) return '';
 
@@ -3990,9 +3998,9 @@
             </td>
             <td class="py-3.5 px-4 font-semibold text-scout-brown">Kwarran ${escapeHtml(item.kwarran)}</td>
             <td class="py-3.5 px-4 text-gray-600">${escapeHtml(item.pangkalan || '-')}</td>
-            <td class="py-3.5 px-4 text-right whitespace-nowrap">
-              ${printButtonsHtml}
-              ${!readOnly ? `
+            ${!readOnly ? `
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                ${printButtonsHtml}
                 <button type="button" onclick="openPotensiModal('${item.id}')"
                   class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mr-1 transition" title="Edit">
                   <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
@@ -4001,13 +4009,13 @@
                   class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition" title="Hapus">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
-              ` : (!printButtonsHtml ? '<span class="text-[11px] text-gray-400">-</span>' : '')}
-            </td>
+              </td>
+            ` : ''}
           </tr>
         `;
       }).join('') || `
         <tr>
-          <td colspan="11" class="py-10 text-center text-gray-500">
+          <td colspan="${readOnly ? 10 : 11}" class="py-10 text-center text-gray-500">
             Tidak ditemukan data potensi pembina yang sesuai filter${uiState.potensiSearch ? ` untuk kata kunci "<strong>${escapeHtml(uiState.potensiSearch)}</strong>"` : ''}.
           </td>
         </tr>
@@ -4087,6 +4095,7 @@
       const isKwarran = scope.isKwarran;
       const lockedKwarran = isKwarran ? scope.kwarranName : null;
       const readOnly = isPelatihReadOnly();
+      const isAdmin = isAdminRoleActive();
 
       const scopeBase = getScopedPotensiList();
       const list = getFilteredPotensiList();
@@ -4193,7 +4202,7 @@
                   <th class="py-3.5 px-4">Jenis Kelamin</th>
                   <th class="py-3.5 px-4">Asal Kwarran</th>
                   <th class="py-3.5 px-4">Pangkalan / Gugus Depan</th>
-                  <th class="py-3.5 px-4 text-right">Aksi &amp; Cetak</th>
+                  ${!readOnly ? `<th class="py-3.5 px-4 text-right">${isAdmin ? 'Aksi &amp; Cetak' : 'Aksi'}</th>` : ''}
                 </tr>
               </thead>
               <tbody id="potensi-table-body" class="divide-y divide-gray-100 text-xs">
@@ -4210,6 +4219,11 @@
     }
 
     function openPotensiDocPrintModal(id, docType) {
+      if (!isAdminRoleActive()) {
+        showToast('Akses ditolak: Fitur cetak SHB/SHL hanya tersedia untuk Admin.', 'error');
+        return;
+      }
+
       const item = appData.potensi.find(p => p.id === id);
       if (!item) {
         showToast('Data pembina tidak ditemukan.', 'error');
@@ -4227,9 +4241,7 @@
       const isShb = docType === 'SHB';
       const docTitle = isShb ? 'Surat Hak Bina (SHB)' : 'Surat Hak Latih (SHL)';
       const romawiBulan = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][now.getMonth()];
-      const defaultNomor = isShb
-        ? `001 / 28.04-${docType} / ${romawiBulan} / ${now.getFullYear()}`
-        : `001 / 28.04-${docType} / ${romawiBulan} / ${now.getFullYear()}`;
+      const defaultNomor = `001 / 28.04-${docType} / ${romawiBulan} / ${now.getFullYear()}`;
       const ttlStr = formatTempatTanggalLahir(item.tempatLahir, item.tanggalLahir);
 
       openFormModal(
@@ -4286,6 +4298,11 @@
 
     function executePotensiDocPrint(e, id, docType) {
       e.preventDefault();
+      if (!isAdminRoleActive()) {
+        showToast('Akses ditolak: Fitur cetak SHB/SHL hanya tersedia untuk Admin.', 'error');
+        return;
+      }
+
       const item = appData.potensi.find(p => p.id === id);
       if (!item) {
         showToast('Data pembina tidak ditemukan.', 'error');
