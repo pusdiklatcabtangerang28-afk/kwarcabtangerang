@@ -3873,6 +3873,59 @@
       return val && val !== '-' ? val : '-';
     }
 
+    function getPotensiDocPrintCapabilities(jenjangRaw) {
+      const jenjang = String(jenjangRaw || '').trim().toUpperCase();
+      if (jenjang === 'KMD' || jenjang === 'KML') {
+        return { canPrintShb: true, canPrintShl: false };
+      }
+      if (jenjang === 'KPD' || jenjang === 'KPL') {
+        return { canPrintShb: true, canPrintShl: true };
+      }
+      return { canPrintShb: false, canPrintShl: false };
+    }
+
+    function formatTitiMangsaWaktuCetak(dateObj = new Date()) {
+      const bulanIndo = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      ];
+      const tgl = dateObj.getDate();
+      const bln = bulanIndo[dateObj.getMonth()];
+      const thn = dateObj.getFullYear();
+      const jam = String(dateObj.getHours()).padStart(2, '0');
+      const menit = String(dateObj.getMinutes()).padStart(2, '0');
+      return {
+        tanggalStr: `${tgl} ${bln} ${thn}`,
+        waktuStr: `${jam}:${menit} WIB`,
+        lengkapStr: `Tangerang, ${tgl} ${bln} ${thn}`
+      };
+    }
+
+    function buildPotensiConditionalPrintButtonsHtml(item) {
+      const caps = getPotensiDocPrintCapabilities(item.jenjang);
+      if (!caps.canPrintShb && !caps.canPrintShl) return '';
+
+      const shbBtn = caps.canPrintShb ? `
+        <button type="button" onclick="openPotensiDocPrintModal('${item.id}', 'SHB')"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-scout-dark hover:bg-scout-brown text-white text-[10px] font-bold shadow-2xs transition"
+          title="Cetak Surat Hak Bina (SHB)">
+          <i data-lucide="printer" class="w-3 h-3 text-scout-gold"></i>
+          <span>Cetak SHB</span>
+        </button>
+      ` : '';
+
+      const shlBtn = caps.canPrintShl ? `
+        <button type="button" onclick="openPotensiDocPrintModal('${item.id}', 'SHL')"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-scout-forest hover:bg-scout-forestDark text-white text-[10px] font-bold shadow-2xs transition"
+          title="Cetak Surat Hak Latih (SHL)">
+          <i data-lucide="printer" class="w-3 h-3 text-scout-gold"></i>
+          <span>Cetak SHL</span>
+        </button>
+      ` : '';
+
+      return `<div class="inline-flex items-center gap-1 mr-1.5">${shbBtn}${shlBtn}</div>`;
+    }
+
     function getFilteredPotensiList() {
       const scope = getActiveKwarranScope();
       const lockedKwarran = scope.isKwarran ? scope.kwarranName : null;
@@ -3904,6 +3957,7 @@
       return paginated.map((item, idx) => {
         const tahunDisplay = formatTahunLulusDisplay(item);
         const ttlDisplay = formatTempatTanggalLahir(item.tempatLahir, item.tanggalLahir);
+        const printButtonsHtml = buildPotensiConditionalPrintButtonsHtml(item);
         return `
           <tr class="hover:bg-scout-cream/40 transition">
             <td class="py-3.5 px-4 font-semibold text-gray-500">${startIdx + idx + 1}</td>
@@ -3936,8 +3990,9 @@
             </td>
             <td class="py-3.5 px-4 font-semibold text-scout-brown">Kwarran ${escapeHtml(item.kwarran)}</td>
             <td class="py-3.5 px-4 text-gray-600">${escapeHtml(item.pangkalan || '-')}</td>
-            ${!readOnly ? `
-              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+              ${printButtonsHtml}
+              ${!readOnly ? `
                 <button type="button" onclick="openPotensiModal('${item.id}')"
                   class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mr-1 transition" title="Edit">
                   <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
@@ -3946,13 +4001,13 @@
                   class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition" title="Hapus">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
-              </td>
-            ` : ''}
+              ` : (!printButtonsHtml ? '<span class="text-[11px] text-gray-400">-</span>' : '')}
+            </td>
           </tr>
         `;
       }).join('') || `
         <tr>
-          <td colspan="${readOnly ? 10 : 11}" class="py-10 text-center text-gray-500">
+          <td colspan="11" class="py-10 text-center text-gray-500">
             Tidak ditemukan data potensi pembina yang sesuai filter${uiState.potensiSearch ? ` untuk kata kunci "<strong>${escapeHtml(uiState.potensiSearch)}</strong>"` : ''}.
           </td>
         </tr>
@@ -4138,7 +4193,7 @@
                   <th class="py-3.5 px-4">Jenis Kelamin</th>
                   <th class="py-3.5 px-4">Asal Kwarran</th>
                   <th class="py-3.5 px-4">Pangkalan / Gugus Depan</th>
-                  ${!readOnly ? '<th class="py-3.5 px-4 text-right">Aksi</th>' : ''}
+                  <th class="py-3.5 px-4 text-right">Aksi &amp; Cetak</th>
                 </tr>
               </thead>
               <tbody id="potensi-table-body" class="divide-y divide-gray-100 text-xs">
@@ -4152,6 +4207,336 @@
           </div>
         </div>
       `;
+    }
+
+    function openPotensiDocPrintModal(id, docType) {
+      const item = appData.potensi.find(p => p.id === id);
+      if (!item) {
+        showToast('Data pembina tidak ditemukan.', 'error');
+        return;
+      }
+
+      const caps = getPotensiDocPrintCapabilities(item.jenjang);
+      if ((docType === 'SHB' && !caps.canPrintShb) || (docType === 'SHL' && !caps.canPrintShl)) {
+        showToast(`Jenjang ${item.jenjang} tidak memiliki hak cetak ${docType}.`, 'error');
+        return;
+      }
+
+      const now = new Date();
+      const titiMangsa = formatTitiMangsaWaktuCetak(now);
+      const isShb = docType === 'SHB';
+      const docTitle = isShb ? 'Surat Hak Bina (SHB)' : 'Surat Hak Latih (SHL)';
+      const romawiBulan = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][now.getMonth()];
+      const defaultNomor = isShb
+        ? `001 / 28.04-${docType} / ${romawiBulan} / ${now.getFullYear()}`
+        : `001 / 28.04-${docType} / ${romawiBulan} / ${now.getFullYear()}`;
+      const ttlStr = formatTempatTanggalLahir(item.tempatLahir, item.tanggalLahir);
+
+      openFormModal(
+        `Cetak ${docTitle}`,
+        `
+          <form onsubmit="executePotensiDocPrint(event, '${item.id}', '${docType}')" class="space-y-4">
+            <div class="p-3.5 rounded-2xl bg-scout-cream/70 border border-scout-sand space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-scout-brown">Identitas Pemegang ${docType}</span>
+                <span class="px-2 py-0.5 rounded-md bg-scout-forest text-white text-[10px] font-bold">${escapeHtml(item.jenjang)}</span>
+              </div>
+              <p class="text-sm font-extrabold text-scout-dark">${escapeHtml(item.nama)}</p>
+              <p class="text-xs font-mono text-scout-brown">NTA: ${escapeHtml(item.nta || '-')}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px] text-gray-700">
+                <div><strong>TTL:</strong> ${escapeHtml(ttlStr)}</div>
+                <div><strong>Golongan:</strong> ${escapeHtml(item.golongan || '-')}</div>
+                <div><strong>Kwarran:</strong> ${escapeHtml(item.kwarran || '-')}</div>
+                <div><strong>Pangkalan:</strong> ${escapeHtml(item.pangkalan || '-')}</div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-scout-brown mb-1">
+                Nomor ${docTitle} <span class="text-red-600">*</span>
+              </label>
+              <input type="text" id="print-doc-nomor" required
+                value="${escapeHtml(defaultNomor)}"
+                placeholder="Masukkan Nomor ${docType}..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm font-mono font-bold text-scout-dark focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+              <p class="text-[10px] text-gray-500 mt-1">Nomor surat akan dicetak langsung pada kepala dokumen ${docType}.</p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-amber-50/80 border border-amber-200 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <p class="font-bold text-amber-950">Titi Mangsa Otomatis (Waktu Cetak)</p>
+                <p class="text-[11px] text-amber-800 mt-0.5">${escapeHtml(titiMangsa.lengkapStr)} (Pukul ${escapeHtml(titiMangsa.waktuStr)})</p>
+              </div>
+              <i data-lucide="calendar-clock" class="w-5 h-5 text-amber-700 shrink-0"></i>
+            </div>
+
+            <div class="pt-3 flex justify-end gap-2.5 border-t border-gray-100">
+              <button type="button" onclick="closeFormModal()" class="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-700">
+                Batal
+              </button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-scout-dark hover:bg-scout-brown text-white text-xs font-bold inline-flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="printer" class="w-4 h-4 text-scout-gold"></i>
+                <span>Cetak / Simpan PDF ${docType}</span>
+              </button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    function executePotensiDocPrint(e, id, docType) {
+      e.preventDefault();
+      const item = appData.potensi.find(p => p.id === id);
+      if (!item) {
+        showToast('Data pembina tidak ditemukan.', 'error');
+        return;
+      }
+
+      const nomorInput = document.getElementById('print-doc-nomor');
+      const nomorSurat = (nomorInput ? nomorInput.value : '').trim();
+      if (!nomorSurat) {
+        showToast(`Nomor ${docType} wajib diisi sebelum mencetak.`, 'error');
+        return;
+      }
+
+      const printTime = new Date();
+      const titiMangsa = formatTitiMangsaWaktuCetak(printTime);
+      const isShb = docType === 'SHB';
+      const judulUtama = isShb ? 'SURAT HAK BINA (SHB)' : 'SURAT HAK LATIH (SHL)';
+      const dasarKursus = isShb
+        ? `Telah lulus mengikuti ${escapeHtml(item.jenjang)} (${item.jenjang === 'KMD' ? 'Kursus Pembina Pramuka Mahir Tingkat Dasar' : item.jenjang === 'KML' ? 'Kursus Pembina Pramuka Mahir Tingkat Lanjutan' : escapeHtml(item.jenjang)}) Tahun ${escapeHtml(formatTahunLulusDisplay(item))}`
+        : `Telah lulus mengikuti ${escapeHtml(item.jenjang)} (${item.jenjang === 'KPD' ? 'Kursus Pelatih Pembina Pramuka Tingkat Dasar' : item.jenjang === 'KPL' ? 'Kursus Pelatih Pembina Pramuka Tingkat Lanjutan' : escapeHtml(item.jenjang)}) Tahun ${escapeHtml(formatTahunLulusDisplay(item))}`;
+      const wewenangText = isShb
+        ? `Diberikan kewenangan dan hak untuk membina peserta didik Pramuka Golongan <strong>${escapeHtml(item.golongan || '-')}</strong> pada Gugus Depan / Pangkalan <strong>${escapeHtml(item.pangkalan || '-')}</strong> Kwartir Ranting <strong>${escapeHtml(item.kwarran || '-')}</strong>.`
+        : `Diberikan kewenangan dan hak untuk melatih pada kursus-kursus kepramukaan di lingkungan Pusat Pendidikan dan Pelatihan Kepramukaan Tingkat Cabang (Pusdiklatcab) Kabupaten Tangerang sesuai jenjang kualifikasinya.`;
+
+      const profileData = (appData && appData.profile) ? appData.profile : {};
+      const namaKapusdiklat = profileData.kapusdiklatName || 'Kepala Pusdiklatcab Tangerang';
+      const ntaKapusdiklat = profileData.kapusdiklatNta || '-';
+      const ttlStr = formatTempatTanggalLahir(item.tempatLahir, item.tanggalLahir);
+      const fotoHtml = item.fotoUrl
+        ? `<img src="${item.fotoUrl}" alt="Pas Foto 4x6" style="width:3cm;height:4cm;object-fit:cover;border:1.5px solid #333;" />`
+        : `<div style="width:3cm;height:4cm;border:1.5px solid #333;display:flex;align-items:center;justify-content:center;font-size:10pt;color:#666;text-align:center;">Pas Foto<br/>4 x 6</div>`;
+
+      const printWindow = window.open('', '_blank', 'width=900,height=1100');
+      if (!printWindow) {
+        showToast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak dokumen.', 'error');
+        return;
+      }
+
+      printWindow.document.open();
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+          <meta charset="UTF-8" />
+          <title>${escapeHtml(judulUtama)} - ${escapeHtml(item.nama)}</title>
+          <style>
+            @page { size: A4 portrait; margin: 18mm 20mm; }
+            * { box-sizing: border-box; }
+            body {
+              font-family: "Times New Roman", Times, serif;
+              color: #111;
+              margin: 0;
+              padding: 0;
+              line-height: 1.45;
+              font-size: 12pt;
+            }
+            .sheet {
+              border: 3px double #3e2723;
+              padding: 24px 28px;
+              min-height: 255mm;
+              position: relative;
+            }
+            .kop {
+              text-align: center;
+              border-bottom: 2.5px solid #3e2723;
+              padding-bottom: 10px;
+              margin-bottom: 18px;
+            }
+            .kop h2 {
+              margin: 0;
+              font-size: 13pt;
+              letter-spacing: 0.5px;
+              text-transform: uppercase;
+            }
+            .kop h1 {
+              margin: 3px 0;
+              font-size: 15pt;
+              color: #3e2723;
+              text-transform: uppercase;
+            }
+            .kop p {
+              margin: 0;
+              font-size: 10pt;
+            }
+            .doc-header {
+              text-align: center;
+              margin: 18px 0 20px;
+            }
+            .doc-header h3 {
+              margin: 0;
+              font-size: 16pt;
+              text-decoration: underline;
+              letter-spacing: 1px;
+            }
+            .doc-header .nomor {
+              margin-top: 4px;
+              font-size: 11.5pt;
+              font-weight: bold;
+            }
+            .intro {
+              text-align: justify;
+              margin-bottom: 14px;
+            }
+            .bio-table {
+              width: 100%;
+              border-collapse: collapse;
+              margin: 12px 0 18px;
+            }
+            .bio-table td {
+              padding: 5px 4px;
+              vertical-align: top;
+            }
+            .bio-table td.label {
+              width: 34%;
+              font-weight: bold;
+            }
+            .bio-table td.sep {
+              width: 3%;
+            }
+            .statement-box {
+              background: #faf8f5;
+              border: 1px solid #bcaaa4;
+              padding: 12px 16px;
+              margin: 14px 0 22px;
+              text-align: justify;
+            }
+            .footer-grid {
+              display: flex;
+              justify-content: space-between;
+              align-items: flex-end;
+              margin-top: 34px;
+            }
+            .photo-wrap {
+              padding-left: 16px;
+            }
+            .sign-wrap {
+              width: 55%;
+              text-align: left;
+            }
+            .sign-space {
+              height: 68px;
+            }
+            .print-stamp {
+              margin-top: 24px;
+              font-size: 8.5pt;
+              color: #666;
+              border-top: 1px dashed #ccc;
+              padding-top: 6px;
+              display: flex;
+              justify-content: space-between;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="sheet">
+            <div class="kop">
+              <h2>GERAKAN PRAMUKA KWARTIR CABANG KABUPATEN TANGERANG</h2>
+              <h1>PUSAT PENDIDIKAN DAN PELATIHAN KEPRAMUKAAN TINGKAT CABANG</h1>
+              <p>Bumi Perkemahan Kitri Bakti, Curug - Kabupaten Tangerang, Provinsi Banten</p>
+            </div>
+
+            <div class="doc-header">
+              <h3>${escapeHtml(judulUtama)}</h3>
+              <div class="nomor">Nomor: ${escapeHtml(nomorSurat)}</div>
+            </div>
+
+            <p class="intro">
+              Kepala Pusat Pendidikan dan Pelatihan Kepramukaan Tingkat Cabang (Pusdiklatcab) Kabupaten Tangerang, berdasarkan Anggaran Dasar dan Anggaran Rumah Tangga Gerakan Pramuka serta ketentuan Sistem Pendidikan dan Pelatihan Kepramukaan, dengan ini menerangkan bahwa:
+            </p>
+
+            <table class="bio-table">
+              <tr>
+                <td class="label">Nama Lengkap</td>
+                <td class="sep">:</td>
+                <td><strong>${escapeHtml(item.nama)}</strong></td>
+              </tr>
+              <tr>
+                <td class="label">Nomor Tanda Anggota (NTA)</td>
+                <td class="sep">:</td>
+                <td>${escapeHtml(item.nta || '-')}</td>
+              </tr>
+              <tr>
+                <td class="label">Tempat, Tanggal Lahir</td>
+                <td class="sep">:</td>
+                <td>${escapeHtml(ttlStr)}</td>
+              </tr>
+              <tr>
+                <td class="label">Jenis Kelamin</td>
+                <td class="sep">:</td>
+                <td>${escapeHtml(item.gender || '-')}</td>
+              </tr>
+              <tr>
+                <td class="label">Golongan Pembinaan</td>
+                <td class="sep">:</td>
+                <td>${escapeHtml(item.golongan || '-')}</td>
+              </tr>
+              <tr>
+                <td class="label">Jenjang Kursus Terakhir</td>
+                <td class="sep">:</td>
+                <td><strong>${escapeHtml(item.jenjang || '-')}</strong> (Lulus Tahun ${escapeHtml(formatTahunLulusDisplay(item))})</td>
+              </tr>
+              <tr>
+                <td class="label">Asal Kwartir Ranting</td>
+                <td class="sep">:</td>
+                <td>Kwarran ${escapeHtml(item.kwarran || '-')}</td>
+              </tr>
+              <tr>
+                <td class="label">Pangkalan / Gugus Depan</td>
+                <td class="sep">:</td>
+                <td>${escapeHtml(item.pangkalan || '-')}</td>
+              </tr>
+            </table>
+
+            <div class="statement-box">
+              <p style="margin:0 0 8px 0;">${dasarKursus}, sehingga yang bersangkutan dinyatakan memenuhi syarat untuk diberikan <strong>${escapeHtml(judulUtama)}</strong>.</p>
+              <p style="margin:0;">${wewenangText}</p>
+            </div>
+
+            <div class="footer-grid">
+              <div class="photo-wrap">
+                ${fotoHtml}
+              </div>
+              <div class="sign-wrap">
+                <div>Ditetapkan di : Tangerang</div>
+                <div>Pada tanggal &nbsp;: <strong>${escapeHtml(titiMangsa.tanggalStr)}</strong></div>
+                <div style="margin-top:6px;">Kepala Pusdiklatcab Tangerang,</div>
+                <div class="sign-space"></div>
+                <div><strong><u>${escapeHtml(namaKapusdiklat)}</u></strong></div>
+                <div>NTA. ${escapeHtml(ntaKapusdiklat)}</div>
+              </div>
+            </div>
+
+            <div class="print-stamp">
+              <span>Dokumen Resmi PUSDIKLATCAB TANGERANG</span>
+              <span>Waktu Cetak: ${escapeHtml(titiMangsa.tanggalStr)} pukul ${escapeHtml(titiMangsa.waktuStr)}</span>
+            </div>
+          </div>
+          <script>
+            window.onload = function() {
+              setTimeout(function() {
+                window.focus();
+                window.print();
+              }, 250);
+            };
+          <\/script>
+        </body>
+        </html>
+      `);
+      printWindow.document.close();
+      closeFormModal();
+      showToast(`Dokumen ${docType} atas nama ${item.nama} siap dicetak.`, 'success');
     }
 
     function setPotensiQuickJenjang(jenjang) {
