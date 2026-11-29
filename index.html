@@ -200,7 +200,7 @@
             Pusat Pendidikan dan Pelatihan Cabang
           </h2>
           <p class="text-scout-sand/90 text-sm mt-3 leading-relaxed">
-            Sistem informasi terpadu pengelolaan data potensi pembina, penyelenggaraan kursus kepramukaan (KMD, KML, KPD, KPL), pertemuan & pengembangan kapasitas, administrasi persuratan, dan koordinasi Kwartir Ranting se-Kabupaten Tangerang.
+            Sistem informasi terpadu pengelolaan program kerja, data potensi pembina, penyelenggaraan kursus kepramukaan (KMD, KML, KPD, KPL), pertemuan & pengembangan kapasitas, administrasi persuratan, dan koordinasi Kwartir Ranting se-Kabupaten Tangerang.
           </p>
         </div>
 
@@ -364,11 +364,11 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <h2 id="page-title" class="text-base sm:text-lg font-extrabold text-scout-dark truncate">Dashboard</h2>
+              <h2 id="page-title" class="text-base sm:text-lg font-extrabold text-scout-dark truncate">Program Kerja</h2>
               <span class="hidden md:inline-block text-xs text-gray-400">|</span>
               <span class="hidden md:inline-block text-xs font-semibold text-scout-medium truncate">PUSDIKLATCAB TANGERANG</span>
             </div>
-            <p id="page-subtitle" class="text-[11px] text-gray-500 truncate hidden sm:block">Ringkasan informasi & statistik kepramukaan</p>
+            <p id="page-subtitle" class="text-[11px] text-gray-500 truncate hidden sm:block">Pilar Program Kerja & Bidang Pelayanan Pusdiklatcab Tangerang</p>
           </div>
         </div>
 
@@ -1167,6 +1167,41 @@
             fotoUrl: '',
             statusKelulusan: 'Belum Lulus'
           }
+        ],
+        akreditasiList: [
+          {
+            id: 'akr_1',
+            nomorSk: '012/28.04-AKR/2026',
+            namaLembaga: 'Gugus Depan 01.001 - 01.002 SDN Tigaraksa 01',
+            kwarran: 'Tigaraksa',
+            peringkat: 'A (Unggul)',
+            tahun: '2026',
+            status: 'Terakreditasi'
+          }
+        ],
+        sertifikasiList: [
+          {
+            id: 'srtf_1',
+            nomorSertifikat: '044/28.04-SHB/2026',
+            nta: '28.04.00.160468.0001',
+            nama: 'H. Mohamad Tarlan, S.Sos., S.IP',
+            jenisSertifikat: 'Surat Hak Latih (SHL)',
+            kwarran: 'Curug',
+            tahun: '2026',
+            status: 'Aktif'
+          }
+        ],
+        penghargaanList: [
+          {
+            id: 'png_1',
+            nomorSk: '078/28.04-TPOD/2026',
+            nta: '28.04.01.000142.0001',
+            nama: 'Kak Drs. H. Ahmad Fauzi, M.Pd.',
+            jenisPenghargaan: 'Lencana Pancawarsa III',
+            kwarran: 'Tigaraksa',
+            tahun: '2026',
+            status: 'Dianugerahkan'
+          }
         ]
       };
     }
@@ -1188,7 +1223,9 @@
       data.suratKeluar = Array.isArray(data.suratKeluar) ? data.suratKeluar : seed.suratKeluar;
       data.kwarranCourses = Array.isArray(data.kwarranCourses) ? data.kwarranCourses : seed.kwarranCourses;
       data.kwarranParticipants = Array.isArray(data.kwarranParticipants) ? data.kwarranParticipants : seed.kwarranParticipants;
-
+      data.akreditasiList = Array.isArray(data.akreditasiList) ? data.akreditasiList : seed.akreditasiList;
+      data.sertifikasiList = Array.isArray(data.sertifikasiList) ? data.sertifikasiList : seed.sertifikasiList;
+      data.penghargaanList = Array.isArray(data.penghargaanList) ? data.penghargaanList : seed.penghargaanList;
       // Normalisasi struktur disposisi & lampiran Surat Masuk
       data.suratMasuk = data.suratMasuk.map(sm => {
         const cleanLampiran = String(sm.lampiran || '').trim();
@@ -1775,8 +1812,6 @@
 
     // =========================================================================
     // SINKRONISASI OTOMATIS PERTEMUAN & PENGEMBANGAN KAPASITAS ('Selesai' -> POTENSI)
-    // Aturan: Jika Nama Peserta SUDAH ADA di Data Potensi -> Abaikan (tidak duplikat).
-    //         Jika Nama Peserta BELUM ADA -> Tambahkan otomatis ke Data Potensi.
     // =========================================================================
     function syncCompletedPertemuanToPotensi(targetData = appData) {
       if (!targetData || !Array.isArray(targetData.pertemuan)) return { added: 0, skipped: 0 };
@@ -1799,7 +1834,6 @@
           const rawLower = rawNama.toLowerCase();
           const fmtLower = formattedNama.toLowerCase();
 
-          // Cek keberadaan berdasarkan Nama Peserta di Data Potensi
           const alreadyExists = targetData.potensi.some(existing => {
             const exRaw = String(existing.nama || '').trim().toLowerCase();
             const exNorm = normalizePersonNameForMatch(existing.nama);
@@ -1866,10 +1900,12 @@
 
     let appData = loadAppData();
     let currentUser = null;
-    let activeRoute = 'dashboard';
+    let activeRoute = 'program-kerja';
     let chartsRegistry = {};
 
     const uiState = {
+      programKerjaAspTab: 'akreditasi',
+      programKerjaAspSearch: '',
       potensiSearch: '',
       potensiJenjang: 'ALL',
       potensiGolongan: 'ALL',
@@ -2041,7 +2077,10 @@
             suratMasuk: Array.isArray(remote.suratMasuk) ? remote.suratMasuk : appData.suratMasuk,
             suratKeluar: Array.isArray(remote.suratKeluar) ? remote.suratKeluar : appData.suratKeluar,
             kwarranCourses: Array.isArray(remote.kwarranCourses) ? remote.kwarranCourses : appData.kwarranCourses,
-            kwarranParticipants: Array.isArray(remote.kwarranParticipants) ? remote.kwarranParticipants : appData.kwarranParticipants
+            kwarranParticipants: Array.isArray(remote.kwarranParticipants) ? remote.kwarranParticipants : appData.kwarranParticipants,
+            akreditasiList: Array.isArray(remote.akreditasiList) ? remote.akreditasiList : appData.akreditasiList,
+            sertifikasiList: Array.isArray(remote.sertifikasiList) ? remote.sertifikasiList : appData.sertifikasiList,
+            penghargaanList: Array.isArray(remote.penghargaanList) ? remote.penghargaanList : appData.penghargaanList
           };
 
           if (preservedUrl && !mergedRaw.profile.spreadsheetUrl) {
@@ -2061,7 +2100,7 @@
             if (refreshedUser) {
               establishUserSession(refreshedUser, false);
             } else {
-              navigateTo(activeRoute || 'dashboard');
+              navigateTo(activeRoute || 'program-kerja');
             }
           }
           return true;
@@ -2125,6 +2164,8 @@
 
     function resetUiStateForSession() {
       const scope = getActiveKwarranScope();
+      uiState.programKerjaAspTab = 'akreditasi';
+      uiState.programKerjaAspSearch = '';
       uiState.potensiSearch = '';
       uiState.potensiJenjang = 'ALL';
       uiState.potensiGolongan = 'ALL';
@@ -2206,7 +2247,7 @@
       document.getElementById('app-shell').classList.remove('hidden');
 
       renderSidebarMenu();
-      navigateTo('dashboard');
+      navigateTo('program-kerja');
     }
 
     function restorePersistedSession() {
@@ -2258,7 +2299,7 @@
 
     function handleLogout() {
       currentUser = null;
-      activeRoute = 'dashboard';
+      activeRoute = 'program-kerja';
       destroyActiveCharts();
       try {
         sessionStorage.removeItem(SESSION_STORAGE_KEY);
@@ -2272,11 +2313,12 @@
     }
 
     // =========================================================================
-    // 5. NAVIGASI SIDEBAR DINAMIS BERDASARKAN ROLE
+    // 5. NAVIGASI SIDEBAR DINAMIS BERDASARKAN ROLE (PROGRAM KERJA PALING ATAS)
     // =========================================================================
     function getMenuConfigForRole(role) {
       if (role === 'Kwarran') {
         return [
+          { id: 'program-kerja', label: 'Program Kerja', icon: 'briefcase' },
           { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
           {
             id: 'manajemen-kursus-group',
@@ -2293,6 +2335,7 @@
       }
 
       const menus = [
+        { id: 'program-kerja', label: 'Program Kerja', icon: 'briefcase' },
         { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' }
       ];
 
@@ -2352,6 +2395,7 @@
 
         const isActive =
           activeRoute === item.id ||
+          (item.id === 'program-kerja' && activeRoute === 'program-kerja-asp') ||
           (item.id === 'kursus' && activeRoute === 'kursus-detail') ||
           (item.id === 'pertemuan' && activeRoute === 'pertemuan-detail');
 
@@ -2399,6 +2443,14 @@
       const readOnly = isPelatihReadOnly();
 
       const metaMap = {
+        'program-kerja': {
+          title: 'Program Kerja Pusdiklatcab',
+          subtitle: 'Empat pilar utama program kerja pendidikan, pelatihan, pengembangan kapasitas, dan sertifikasi kepramukaan'
+        },
+        'program-kerja-asp': {
+          title: 'Akreditasi, Sertifikasi & Penghargaan',
+          subtitle: 'Pengelolaan data Akreditasi Gugus Depan/Pusdiklat, Sertifikasi (SHB/SHL), dan Penghargaan Kepramukaan'
+        },
         'dashboard': {
           title: 'Dashboard Utama',
           subtitle: scope.isKwarran
@@ -2461,11 +2513,17 @@
         }
       };
 
-      const info = metaMap[routeId] || metaMap['dashboard'];
+      const info = metaMap[routeId] || metaMap['program-kerja'];
       titleEl.textContent = info.title;
       subEl.textContent = info.subtitle;
 
       switch (routeId) {
+        case 'program-kerja':
+          renderProgramKerjaView(main);
+          break;
+        case 'program-kerja-asp':
+          renderProgramKerjaAspView(main);
+          break;
         case 'dashboard':
           renderDashboardView(main);
           break;
@@ -2503,10 +2561,625 @@
           renderKwarranInputPesertaView(main);
           break;
         default:
-          renderDashboardView(main);
+          renderProgramKerjaView(main);
       }
 
       lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 5B. VIEW: PROGRAM KERJA (4 PILAR UTAMA & SUB-HALAMAN AKREDITASI/SERTIFIKASI/PENGHARGAAN)
+    // =========================================================================
+    function handleProgramKerjaCardAction(cardNumber) {
+      const isKwarran = currentUser && currentUser.role === 'Kwarran';
+      if (cardNumber === 1) {
+        navigateTo('data-potensi');
+      } else if (cardNumber === 2) {
+        navigateTo(isKwarran ? 'kwarran-daftar-kursus' : 'kursus');
+      } else if (cardNumber === 3) {
+        if (isKwarran) {
+          showToast('Menu Pertemuan & Pengembangan Kapasitas dikelola oleh Pusdiklatcab Tingkat Cabang.', 'info');
+          navigateTo('dashboard');
+          return;
+        }
+        navigateTo('pertemuan');
+      } else if (cardNumber === 4) {
+        uiState.programKerjaAspTab = 'akreditasi';
+        uiState.programKerjaAspSearch = '';
+        navigateTo('program-kerja-asp');
+      }
+    }
+
+    function openProgramKerjaAspSubMenu(subTab) {
+      uiState.programKerjaAspTab = subTab || 'akreditasi';
+      uiState.programKerjaAspSearch = '';
+      navigateTo('program-kerja-asp');
+    }
+
+    function renderProgramKerjaView(container) {
+      syncKwarranCoursesToAdmin(appData);
+      syncGraduatedParticipantsToPotensi(appData);
+      syncCompletedPertemuanToPotensi(appData);
+
+      const scope = getActiveKwarranScope();
+      const totalPotensi = getScopedPotensiList().length;
+      const totalKursus = scope.isKwarran ? getScopedKwarranCourses().length : (appData.kursus || []).length;
+      const totalPertemuan = (appData.pertemuan || []).length;
+      const totalAsp =
+        (appData.akreditasiList || []).length +
+        (appData.sertifikasiList || []).length +
+        (appData.penghargaanList || []).length;
+
+      const cards = [
+        {
+          num: 1,
+          code: 'PROGRAM KERJA 01',
+          title: 'Manajemen & Pendataan Anggota Dewasa',
+          desc: 'Pengelolaan database terpadu potensi pembina dan pelatih pramuka (NTA, biodata, TTL, golongan, pas foto 4x6, serta jenjang kursus KMD, KML, KPD, KPL).',
+          statLabel: 'Total Anggota Dewasa Terdata',
+          statValue: `${totalPotensi} Orang`,
+          targetLabel: 'Buka Data Potensi',
+          icon: 'users',
+          accentBg: 'bg-scout-dark',
+          accentText: 'text-scout-gold',
+          badgeBg: 'bg-amber-50 text-scout-dark border-scout-sand'
+        },
+        {
+          num: 2,
+          code: 'PROGRAM KERJA 02',
+          title: 'Pendidikan & Pelatihan (Diklat)',
+          desc: 'Penyelenggaraan kursus kepramukaan berjenjang (KMD, KML, KPD, KPL) tingkat Cabang maupun usulan Kwartir Ranting beserta surat tugas, absensi, dan kelulusan.',
+          statLabel: scope.isKwarran ? 'Kursus Kwarran Anda' : 'Jadwal Kursus & Pelatihan',
+          statValue: `${totalKursus} Kegiatan`,
+          targetLabel: scope.isKwarran ? 'Buka Daftar Kursus' : 'Buka Kursus & Pelatihan',
+          icon: 'graduation-cap',
+          accentBg: 'bg-scout-forest',
+          accentText: 'text-scout-gold',
+          badgeBg: 'bg-emerald-50 text-scout-forest border-emerald-200'
+        },
+        {
+          num: 3,
+          code: 'PROGRAM KERJA 03',
+          title: 'Pertemuan & Pengembangan Kapasitas',
+          desc: 'Pelaksanaan Karang Pamitran, Gelang Ajar, Orientasi Kepramukaan, serta forum peningkatan kompetensi pembina dan pelatih se-Kabupaten Tangerang.',
+          statLabel: 'Agenda Pertemuan & Kapasitas',
+          statValue: `${totalPertemuan} Kegiatan`,
+          targetLabel: 'Buka Pertemuan & Kapasitas',
+          icon: 'users-round',
+          accentBg: 'bg-scout-brown',
+          accentText: 'text-scout-gold',
+          badgeBg: 'bg-orange-50 text-scout-brown border-amber-200'
+        },
+        {
+          num: 4,
+          code: 'PROGRAM KERJA 04',
+          title: 'Akreditasi, Sertifikasi & Penghargaan',
+          desc: 'Pengelolaan standar mutu lembaga pendidikan & gugus depan (Akreditasi), penerbitan lisensi bina/latih SHB & SHL (Sertifikasi), serta penganugerahan tanda penghargaan.',
+          statLabel: 'Total Arsip Terdaftar',
+          statValue: `${totalAsp} Dokumen`,
+          targetLabel: 'Buka Sub-Menu (3 Bidang)',
+          icon: 'award',
+          accentBg: 'bg-amber-700',
+          accentText: 'text-white',
+          badgeBg: 'bg-yellow-50 text-amber-900 border-amber-300'
+        }
+      ];
+
+      container.innerHTML = `
+        <!-- BANNER HEADER PROGRAM KERJA -->
+        <div class="rounded-3xl bg-gradient-to-r from-scout-dark via-scout-brown to-scout-forestDark text-white p-6 sm:p-7 mb-6 shadow-scout border border-scout-gold/30 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-scout-gold/20 text-scout-gold border border-scout-gold/30 mb-2.5">
+              <i data-lucide="briefcase" class="w-3.5 h-3.5"></i>
+              <span>Pilar Program Kerja Pusdiklatcab Tangerang</span>
+            </span>
+            <h3 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+              Program Kerja Pendidikan & Pelatihan Kepramukaan
+            </h3>
+            <p class="text-xs sm:text-sm text-scout-sand/90 mt-1.5 max-w-3xl leading-relaxed">
+              Pilih salah satu dari <strong>4 Program Kerja Utama</strong> di bawah ini untuk langsung mengakses modul pengelolaan data dan layanan Pusdiklatcab Kabupaten Tangerang.
+            </p>
+          </div>
+          <div class="shrink-0">
+            <button type="button" onclick="navigateTo('dashboard')"
+              class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 font-bold text-xs flex items-center gap-2 transition">
+              <i data-lucide="layout-dashboard" class="w-4 h-4 text-scout-gold"></i>
+              <span>Lihat Statistik Dashboard</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 KARTU PROGRAM KERJA UTAMA -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+          ${cards.map(c => `
+            <div onclick="handleProgramKerjaCardAction(${c.num})"
+              class="group bg-white rounded-3xl p-6 border border-scout-sand hover:border-scout-forest shadow-scout hover:shadow-xl transition-all duration-200 cursor-pointer flex flex-col justify-between">
+              <div>
+                <div class="flex items-start justify-between gap-4 mb-4">
+                  <div class="w-13 h-13 w-12 h-12 rounded-2xl ${c.accentBg} ${c.accentText} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform shrink-0">
+                    <i data-lucide="${c.icon}" class="w-6 h-6"></i>
+                  </div>
+                  <span class="px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wider border ${c.badgeBg}">
+                    ${c.code}
+                  </span>
+                </div>
+
+                <h4 class="text-base sm:text-lg font-extrabold text-scout-dark group-hover:text-scout-forest transition-colors leading-snug">
+                  ${escapeHtml(c.title)}
+                </h4>
+                <p class="text-xs sm:text-sm text-gray-600 mt-2 leading-relaxed">
+                  ${escapeHtml(c.desc)}
+                </p>
+
+                ${c.num === 4 ? `
+                  <div class="mt-4 flex flex-wrap gap-1.5" onclick="event.stopPropagation()">
+                    <button type="button" onclick="openProgramKerjaAspSubMenu('akreditasi')"
+                      class="px-2.5 py-1 rounded-lg bg-scout-cream hover:bg-scout-dark hover:text-white text-scout-dark border border-scout-sand text-[11px] font-bold transition">
+                      1. Akreditasi
+                    </button>
+                    <button type="button" onclick="openProgramKerjaAspSubMenu('sertifikasi')"
+                      class="px-2.5 py-1 rounded-lg bg-scout-cream hover:bg-scout-forest hover:text-white text-scout-forest border border-scout-sand text-[11px] font-bold transition">
+                      2. Sertifikasi
+                    </button>
+                    <button type="button" onclick="openProgramKerjaAspSubMenu('penghargaan')"
+                      class="px-2.5 py-1 rounded-lg bg-scout-cream hover:bg-amber-700 hover:text-white text-amber-900 border border-scout-sand text-[11px] font-bold transition">
+                      3. Penghargaan
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="mt-6 pt-4 border-t border-scout-sand/70 flex items-center justify-between gap-3">
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400">${escapeHtml(c.statLabel)}</p>
+                  <p class="text-sm font-extrabold text-scout-dark mt-0.5">${escapeHtml(c.statValue)}</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-scout-cream group-hover:bg-scout-forest text-scout-dark group-hover:text-white font-extrabold text-xs border border-scout-sand group-hover:border-scout-forest transition">
+                  <span>${escapeHtml(c.targetLabel)}</span>
+                  <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VIEW SUB-HALAMAN PROGRAM KERJA 4: AKREDITASI, SERTIFIKASI & PENGHARGAAN
+    // =========================================================================
+    function renderProgramKerjaAspView(container) {
+      const activeTab = uiState.programKerjaAspTab || 'akreditasi';
+      const readOnly = isPelatihReadOnly() || (currentUser && currentUser.role === 'Kwarran');
+      const query = (uiState.programKerjaAspSearch || '').trim().toLowerCase();
+
+      const akrCount = (appData.akreditasiList || []).length;
+      const srtfCount = (appData.sertifikasiList || []).length;
+      const pngCount = (appData.penghargaanList || []).length;
+
+      const subCards = [
+        {
+          id: 'akreditasi',
+          num: '01',
+          title: 'Akreditasi',
+          subtitle: 'Penilaian & akreditasi mutu Gugus Depan dan lembaga pendidikan pelatihan kepramukaan.',
+          count: `${akrCount} Lembaga`,
+          icon: 'shield-check'
+        },
+        {
+          id: 'sertifikasi',
+          num: '02',
+          title: 'Sertifikasi',
+          subtitle: 'Penerbitan dan registrasi Surat Hak Bina (SHB) & Surat Hak Latih (SHL) Pembina/Pelatih.',
+          count: `${srtfCount} Sertifikat`,
+          icon: 'badge-check'
+        },
+        {
+          id: 'penghargaan',
+          num: '03',
+          title: 'Penghargaan',
+          subtitle: 'Pengusulan dan pencatatan Tanda Penghargaan Gerakan Pramuka (Pancawarsa, Melati, Darma Bakti).',
+          count: `${pngCount} Penerima`,
+          icon: 'medal'
+        }
+      ];
+
+      let tableHeadHtml = '';
+      let tableBodyHtml = '';
+      let addBtnLabel = 'Tambah Data Akreditasi';
+
+      if (activeTab === 'akreditasi') {
+        addBtnLabel = 'Tambah Data Akreditasi';
+        const rows = (appData.akreditasiList || []).filter(item =>
+          !query || matchesFlexibleSearch(query, [item.nomorSk, item.namaLembaga, item.kwarran, item.peringkat, item.tahun, item.status])
+        );
+        tableHeadHtml = `
+          <tr class="bg-scout-cream text-scout-brown text-[11px] font-extrabold uppercase tracking-wider border-b border-scout-sand">
+            <th class="py-3.5 px-4 w-12">No</th>
+            <th class="py-3.5 px-4">Nomor SK Akreditasi</th>
+            <th class="py-3.5 px-4">Nama Gugus Depan / Lembaga</th>
+            <th class="py-3.5 px-4">Asal Kwarran</th>
+            <th class="py-3.5 px-4">Peringkat</th>
+            <th class="py-3.5 px-4 text-center">Tahun</th>
+            <th class="py-3.5 px-4">Status</th>
+            ${!readOnly ? '<th class="py-3.5 px-4 text-right">Aksi</th>' : ''}
+          </tr>
+        `;
+        tableBodyHtml = rows.map((r, idx) => `
+          <tr class="hover:bg-scout-cream/40 transition">
+            <td class="py-3.5 px-4 font-semibold text-gray-500">${idx + 1}</td>
+            <td class="py-3.5 px-4 font-mono font-bold text-scout-dark">${escapeHtml(r.nomorSk)}</td>
+            <td class="py-3.5 px-4 font-bold text-scout-dark">${escapeHtml(r.namaLembaga)}</td>
+            <td class="py-3.5 px-4 font-semibold text-scout-brown">Kwarran ${escapeHtml(r.kwarran)}</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-scout-forest border border-emerald-200">
+                ${escapeHtml(r.peringkat)}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-center font-bold text-scout-dark">${escapeHtml(r.tahun)}</td>
+            <td class="py-3.5 px-4">${renderStatusBadge(r.status || 'Terakreditasi')}</td>
+            ${!readOnly ? `
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <button type="button" onclick="openProgramKerjaAspModal('akreditasi', '${r.id}')"
+                  class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mr-1" title="Edit">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="deleteProgramKerjaAspItem('akreditasi', '${r.id}')"
+                  class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200" title="Hapus">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            ` : ''}
+          </tr>
+        `).join('') || `<tr><td colspan="${readOnly ? 7 : 8}" class="py-10 text-center text-gray-500">Belum ada data Akreditasi yang tercatat.</td></tr>`;
+      } else if (activeTab === 'sertifikasi') {
+        addBtnLabel = 'Tambah Data Sertifikasi';
+        const rows = (appData.sertifikasiList || []).filter(item =>
+          !query || matchesFlexibleSearch(query, [item.nomorSertifikat, item.nta, item.nama, item.jenisSertifikat, item.kwarran, item.tahun, item.status])
+        );
+        tableHeadHtml = `
+          <tr class="bg-scout-cream text-scout-brown text-[11px] font-extrabold uppercase tracking-wider border-b border-scout-sand">
+            <th class="py-3.5 px-4 w-12">No</th>
+            <th class="py-3.5 px-4">Nomor Sertifikat</th>
+            <th class="py-3.5 px-4">Nama Lengkap / NTA</th>
+            <th class="py-3.5 px-4">Jenis Sertifikasi</th>
+            <th class="py-3.5 px-4">Asal Kwarran</th>
+            <th class="py-3.5 px-4 text-center">Tahun</th>
+            <th class="py-3.5 px-4">Status</th>
+            ${!readOnly ? '<th class="py-3.5 px-4 text-right">Aksi</th>' : ''}
+          </tr>
+        `;
+        tableBodyHtml = rows.map((r, idx) => `
+          <tr class="hover:bg-scout-cream/40 transition">
+            <td class="py-3.5 px-4 font-semibold text-gray-500">${idx + 1}</td>
+            <td class="py-3.5 px-4 font-mono font-bold text-scout-dark">${escapeHtml(r.nomorSertifikat)}</td>
+            <td class="py-3.5 px-4">
+              <p class="font-bold text-scout-dark">${escapeHtml(r.nama)}</p>
+              <p class="text-[11px] font-mono text-scout-brown">NTA: ${escapeHtml(r.nta || '-')}</p>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-scout-dark text-scout-gold">
+                ${escapeHtml(r.jenisSertifikat)}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 font-semibold text-scout-brown">Kwarran ${escapeHtml(r.kwarran)}</td>
+            <td class="py-3.5 px-4 text-center font-bold text-scout-dark">${escapeHtml(r.tahun)}</td>
+            <td class="py-3.5 px-4">${renderStatusBadge(r.status || 'Aktif')}</td>
+            ${!readOnly ? `
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <button type="button" onclick="openProgramKerjaAspModal('sertifikasi', '${r.id}')"
+                  class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mr-1" title="Edit">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="deleteProgramKerjaAspItem('sertifikasi', '${r.id}')"
+                  class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200" title="Hapus">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            ` : ''}
+          </tr>
+        `).join('') || `<tr><td colspan="${readOnly ? 7 : 8}" class="py-10 text-center text-gray-500">Belum ada data Sertifikasi yang tercatat.</td></tr>`;
+      } else {
+        addBtnLabel = 'Tambah Data Penghargaan';
+        const rows = (appData.penghargaanList || []).filter(item =>
+          !query || matchesFlexibleSearch(query, [item.nomorSk, item.nta, item.nama, item.jenisPenghargaan, item.kwarran, item.tahun, item.status])
+        );
+        tableHeadHtml = `
+          <tr class="bg-scout-cream text-scout-brown text-[11px] font-extrabold uppercase tracking-wider border-b border-scout-sand">
+            <th class="py-3.5 px-4 w-12">No</th>
+            <th class="py-3.5 px-4">Nomor SK / Piagam</th>
+            <th class="py-3.5 px-4">Nama Penerima / NTA</th>
+            <th class="py-3.5 px-4">Jenis Tanda Penghargaan</th>
+            <th class="py-3.5 px-4">Asal Kwarran</th>
+            <th class="py-3.5 px-4 text-center">Tahun</th>
+            <th class="py-3.5 px-4">Status</th>
+            ${!readOnly ? '<th class="py-3.5 px-4 text-right">Aksi</th>' : ''}
+          </tr>
+        `;
+        tableBodyHtml = rows.map((r, idx) => `
+          <tr class="hover:bg-scout-cream/40 transition">
+            <td class="py-3.5 px-4 font-semibold text-gray-500">${idx + 1}</td>
+            <td class="py-3.5 px-4 font-mono font-bold text-scout-dark">${escapeHtml(r.nomorSk)}</td>
+            <td class="py-3.5 px-4">
+              <p class="font-bold text-scout-dark">${escapeHtml(r.nama)}</p>
+              <p class="text-[11px] font-mono text-scout-brown">NTA: ${escapeHtml(r.nta || '-')}</p>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-950 border border-amber-300">
+                ${escapeHtml(r.jenisPenghargaan)}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 font-semibold text-scout-brown">Kwarran ${escapeHtml(r.kwarran)}</td>
+            <td class="py-3.5 px-4 text-center font-bold text-scout-dark">${escapeHtml(r.tahun)}</td>
+            <td class="py-3.5 px-4">${renderStatusBadge(r.status || 'Dianugerahkan')}</td>
+            ${!readOnly ? `
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <button type="button" onclick="openProgramKerjaAspModal('penghargaan', '${r.id}')"
+                  class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 mr-1" title="Edit">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="deleteProgramKerjaAspItem('penghargaan', '${r.id}')"
+                  class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200" title="Hapus">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            ` : ''}
+          </tr>
+        `).join('') || `<tr><td colspan="${readOnly ? 7 : 8}" class="py-10 text-center text-gray-500">Belum ada data Penghargaan yang tercatat.</td></tr>`;
+      }
+
+      container.innerHTML = `
+        <!-- HEADER & TOMBOL KEMBALI KE PROGRAM KERJA -->
+        <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout mb-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-scout-sand/70">
+            <div class="flex items-start gap-3.5">
+              <button type="button" onclick="navigateTo('program-kerja')"
+                class="px-3.5 py-2 rounded-xl bg-scout-cream hover:bg-scout-sand/60 text-scout-dark border border-scout-sand text-xs font-extrabold flex items-center gap-1.5 shrink-0 transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                <span>Kembali ke Program Kerja</span>
+              </button>
+              <div>
+                <span class="inline-block px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-950 text-[11px] font-extrabold mb-1">
+                  PROGRAM KERJA 04
+                </span>
+                <h3 class="text-base sm:text-xl font-extrabold text-scout-dark">Akreditasi, Sertifikasi & Penghargaan</h3>
+                <p class="text-xs text-gray-500 mt-0.5">Pilih salah satu sub-bidang layanan di bawah ini untuk mengelola data.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 SUB-MENU / KARTU PILIHAN -->
+          <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${subCards.map(sc => {
+              const isAct = activeTab === sc.id;
+              return `
+                <button type="button" onclick="openProgramKerjaAspSubMenu('${sc.id}')"
+                  class="text-left p-4 rounded-2xl border-2 transition flex flex-col justify-between ${
+                    isAct
+                      ? 'bg-scout-dark text-white border-scout-gold shadow-md'
+                      : 'bg-scout-cream/50 hover:bg-scout-cream text-scout-dark border-scout-sand'
+                  }">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                      <div class="w-9 h-9 rounded-xl ${isAct ? 'bg-scout-forest text-scout-gold' : 'bg-white text-scout-dark border border-scout-sand'} flex items-center justify-center">
+                        <i data-lucide="${sc.icon}" class="w-4 h-4"></i>
+                      </div>
+                      <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${isAct ? 'bg-scout-gold text-scout-dark' : 'bg-white text-scout-brown border border-scout-sand'}">
+                        ${sc.count}
+                      </span>
+                    </div>
+                    <h4 class="text-sm sm:text-base font-extrabold">${sc.num}. ${sc.title}</h4>
+                    <p class="text-[11px] mt-1 leading-relaxed ${isAct ? 'text-scout-sand' : 'text-gray-600'}">${sc.subtitle}</p>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- TABEL DATA SUB-MENU AKTIF -->
+        <div class="bg-white rounded-2xl border border-scout-sand shadow-scout overflow-hidden">
+          <div class="p-5 border-b border-scout-sand/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-md">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-3 pointer-events-none"></i>
+              <input type="text" value="${escapeHtml(uiState.programKerjaAspSearch)}"
+                oninput="uiState.programKerjaAspSearch = this.value; renderProgramKerjaAspView(document.getElementById('main-content')); lucide.createIcons();"
+                placeholder="Cari nomor SK/sertifikat, nama, atau Kwarran..."
+                class="w-full pl-9 pr-4 py-2 rounded-xl border border-scout-sand text-xs font-medium focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+            </div>
+
+            ${!readOnly ? `
+              <button type="button" onclick="openProgramKerjaAspModal('${activeTab}')"
+                class="px-4 py-2.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 transition">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-scout-gold"></i>
+                <span>${addBtnLabel}</span>
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>${tableHeadHtml}</thead>
+              <tbody class="divide-y divide-gray-100 text-xs">${tableBodyHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openProgramKerjaAspModal(tabType, id = null) {
+      if (guardPelatihWriteAction()) return;
+      const listKey = tabType === 'akreditasi' ? 'akreditasiList' : (tabType === 'sertifikasi' ? 'sertifikasiList' : 'penghargaanList');
+      const existing = id ? (appData[listKey] || []).find(item => item.id === id) : null;
+
+      if (tabType === 'akreditasi') {
+        openFormModal(
+          existing ? 'Edit Data Akreditasi' : 'Tambah Data Akreditasi',
+          `
+            <form onsubmit="saveProgramKerjaAspForm(event, 'akreditasi', '${id || ''}')" class="space-y-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nomor SK Akreditasi <span class="text-red-600">*</span></label>
+                <input type="text" id="asp-nomor" required value="${existing ? escapeHtml(existing.nomorSk) : ''}" placeholder="Contoh: 015/28.04-AKR/2026"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nama Gugus Depan / Lembaga <span class="text-red-600">*</span></label>
+                <input type="text" id="asp-lembaga" required value="${existing ? escapeHtml(existing.namaLembaga) : ''}" placeholder="Contoh: Gugus Depan SDN Curug 01"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Asal Kwarran</label>
+                  <select id="asp-kwarran" class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm bg-white">
+                    ${KWARRAN_LIST.map(kw => `<option value="${kw}" ${existing && existing.kwarran === kw ? 'selected' : ''}>${kw}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Peringkat Akreditasi</label>
+                  <select id="asp-peringkat" class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm bg-white">
+                    ${['A (Unggul)', 'B (Baik)', 'C (Cukup)'].map(pr => `<option value="${pr}" ${existing && existing.peringkat === pr ? 'selected' : ''}>${pr}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Tahun</label>
+                  <input type="number" id="asp-tahun" required value="${existing ? escapeHtml(existing.tahun) : '2026'}"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+                </div>
+              </div>
+              <div class="pt-3 flex justify-end gap-2 border-t border-gray-100">
+                <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl bg-gray-100 text-xs font-bold text-gray-700">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-scout-forest text-white text-xs font-bold">Simpan Data</button>
+              </div>
+            </form>
+          `
+        );
+      } else {
+        const isSertifikasi = tabType === 'sertifikasi';
+        openFormModal(
+          existing ? `Edit Data ${isSertifikasi ? 'Sertifikasi' : 'Penghargaan'}` : `Tambah Data ${isSertifikasi ? 'Sertifikasi' : 'Penghargaan'}`,
+          `
+            <form onsubmit="saveProgramKerjaAspForm(event, '${tabType}', '${id || ''}')" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nomor ${isSertifikasi ? 'Sertifikat' : 'SK / Piagam'} <span class="text-red-600">*</span></label>
+                  <input type="text" id="asp-nomor" required value="${existing ? escapeHtml(isSertifikasi ? existing.nomorSertifikat : existing.nomorSk) : ''}"
+                    placeholder="Contoh: 055/28.04/2026"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">NTA</label>
+                  <input type="text" id="asp-nta" inputmode="numeric" maxlength="20"
+                    value="${existing && existing.nta ? escapeHtml(formatNtaMask(existing.nta)) : ''}"
+                    oninput="handleNtaInputMask(this)"
+                    placeholder="28.04.01.000101.0001"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm font-mono" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Nama Lengkap & Gelar <span class="text-red-600">*</span></label>
+                <input type="text" id="asp-nama" required value="${existing ? escapeHtml(existing.nama) : ''}" placeholder="Contoh: Kak Budi Santoso, S.Pd."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">${isSertifikasi ? 'Jenis Sertifikasi' : 'Jenis Penghargaan'} <span class="text-red-600">*</span></label>
+                  <input type="text" id="asp-jenis" required
+                    value="${existing ? escapeHtml(isSertifikasi ? existing.jenisSertifikat : existing.jenisPenghargaan) : (isSertifikasi ? 'Surat Hak Bina (SHB)' : 'Lencana Pancawarsa')}"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Asal Kwarran</label>
+                  <select id="asp-kwarran" class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm bg-white">
+                    ${KWARRAN_LIST.map(kw => `<option value="${kw}" ${existing && existing.kwarran === kw ? 'selected' : ''}>${kw}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase text-scout-brown mb-1">Tahun</label>
+                  <input type="number" id="asp-tahun" required value="${existing ? escapeHtml(existing.tahun) : '2026'}"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
+                </div>
+              </div>
+              <div class="pt-3 flex justify-end gap-2 border-t border-gray-100">
+                <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl bg-gray-100 text-xs font-bold text-gray-700">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-scout-forest text-white text-xs font-bold">Simpan Data</button>
+              </div>
+            </form>
+          `
+        );
+      }
+    }
+
+    function saveProgramKerjaAspForm(e, tabType, id) {
+      e.preventDefault();
+      if (guardPelatihWriteAction()) return;
+      const listKey = tabType === 'akreditasi' ? 'akreditasiList' : (tabType === 'sertifikasi' ? 'sertifikasiList' : 'penghargaanList');
+      if (!Array.isArray(appData[listKey])) appData[listKey] = [];
+
+      let payload;
+      if (tabType === 'akreditasi') {
+        payload = {
+          id: id || generateId('akr'),
+          nomorSk: document.getElementById('asp-nomor').value.trim(),
+          namaLembaga: document.getElementById('asp-lembaga').value.trim(),
+          kwarran: document.getElementById('asp-kwarran').value,
+          peringkat: document.getElementById('asp-peringkat').value,
+          tahun: document.getElementById('asp-tahun').value.trim() || '2026',
+          status: 'Terakreditasi'
+        };
+      } else if (tabType === 'sertifikasi') {
+        payload = {
+          id: id || generateId('srtf'),
+          nomorSertifikat: document.getElementById('asp-nomor').value.trim(),
+          nta: formatNtaMask(document.getElementById('asp-nta').value),
+          nama: document.getElementById('asp-nama').value.trim(),
+          jenisSertifikat: document.getElementById('asp-jenis').value.trim(),
+          kwarran: document.getElementById('asp-kwarran').value,
+          tahun: document.getElementById('asp-tahun').value.trim() || '2026',
+          status: 'Aktif'
+        };
+      } else {
+        payload = {
+          id: id || generateId('png'),
+          nomorSk: document.getElementById('asp-nomor').value.trim(),
+          nta: formatNtaMask(document.getElementById('asp-nta').value),
+          nama: document.getElementById('asp-nama').value.trim(),
+          jenisPenghargaan: document.getElementById('asp-jenis').value.trim(),
+          kwarran: document.getElementById('asp-kwarran').value,
+          tahun: document.getElementById('asp-tahun').value.trim() || '2026',
+          status: 'Dianugerahkan'
+        };
+      }
+
+      if (id) {
+        const idx = appData[listKey].findIndex(x => x.id === id);
+        if (idx !== -1) appData[listKey][idx] = payload;
+      } else {
+        appData[listKey].unshift(payload);
+      }
+
+      saveAppData();
+      pushRecordToGoogleSheet(listKey, 'upsert', payload);
+      closeFormModal();
+      renderProgramKerjaAspView(document.getElementById('main-content'));
+      lucide.createIcons();
+      showToast('Data berhasil disimpan!', 'success');
+    }
+
+    function deleteProgramKerjaAspItem(tabType, id) {
+      if (guardPelatihWriteAction()) return;
+      const listKey = tabType === 'akreditasi' ? 'akreditasiList' : (tabType === 'sertifikasi' ? 'sertifikasiList' : 'penghargaanList');
+      openConfirmModal(
+        'Hapus Data?',
+        'Apakah Anda yakin ingin menghapus data ini?',
+        () => {
+          appData[listKey] = (appData[listKey] || []).filter(x => x.id !== id);
+          saveAppData();
+          pushRecordToGoogleSheet(listKey, 'delete', { id });
+          renderProgramKerjaAspView(document.getElementById('main-content'));
+          lucide.createIcons();
+          showToast('Data berhasil dihapus.', 'info');
+        }
+      );
     }
 
     // =========================================================================
@@ -4328,8 +5001,8 @@
         : `Diberikan kewenangan dan hak untuk melatih pada kursus-kursus kepramukaan di lingkungan Pusat Pendidikan dan Pelatihan Kepramukaan Tingkat Cabang (Pusdiklatcab) Kabupaten Tangerang sesuai jenjang kualifikasinya.`;
 
       const profileData = (appData && appData.profile) ? appData.profile : {};
-      const namaKapusdiklat = profileData.kapusdiklatName || 'Kepala Pusdiklatcab Tangerang';
-      const ntaKapusdiklat = profileData.kapusdiklatNta || '-';
+      const namaKapusdiklat = profileData.namaKapus || profileData.kapusdiklatName || 'Kepala Pusdiklatcab Tangerang';
+      const ntaKapusdiklat = profileData.ntaKapus || profileData.kapusdiklatNta || '-';
       const ttlStr = formatTempatTanggalLahir(item.tempatLahir, item.tanggalLahir);
       const fotoHtml = item.fotoUrl
         ? `<img src="${item.fotoUrl}" alt="Pas Foto 4x6" style="width:3cm;height:4cm;object-fit:cover;border:1.5px solid #333;" />`
@@ -7058,7 +7731,6 @@
 
     // =========================================================================
     // 10C. MENU BARU: PERTEMUAN DAN PENGEMBANGAN KAPASITAS
-    // (Struktur, UI, dan Integrasi Spreadsheet 100% selaras dengan Menu Kursus)
     // =========================================================================
     function ensurePertemuanDetailRecord(ptm) {
       if (!appData.pertemuanDetails[ptm.id]) {
@@ -7419,8 +8091,6 @@
 
     // =========================================================================
     // 10D. HALAMAN DETAIL PERTEMUAN DAN PENGEMBANGAN KAPASITAS
-    // Sub-tab: 1. Edit Kegiatan | 2. Surat Tugas dan Lampiran | 3. Absen Peserta
-    //          4. Jadwal | 5. Pusat Cetak Dokumen (Piagam Penghargaan)
     // =========================================================================
     function openPertemuanDetail(ptmId, tab = 'edit') {
       if (guardPelatihWriteAction()) return;
@@ -7858,9 +8528,6 @@
       showToast('Lampiran surat tugas dihapus.', 'info');
     }
 
-    // -------------------------------------------------------------------------
-    // SUB-TAB 3: ABSEN PESERTA (TANPA KOLOM/FITUR KELULUSAN PESERTA)
-    // -------------------------------------------------------------------------
     function renderPertemuanTabAbsensi(ptm, detail, pesertaList) {
       const subTab = uiState.pertemuanAttendanceRoleTab || 'peserta';
       const statusOptions = ['Hadir', 'Izin', 'Sakit', 'Alpa'];
@@ -8316,9 +8983,6 @@
       showToast('Personel panitia dihapus dari daftar.', 'info');
     }
 
-    // -------------------------------------------------------------------------
-    // SUB-TAB 4: JADWAL / RUNDOWN PERTEMUAN DAN PENGEMBANGAN KAPASITAS
-    // -------------------------------------------------------------------------
     function renderPertemuanTabRundown(ptm, detail) {
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -8507,9 +9171,6 @@
       lucide.createIcons();
     }
 
-    // -------------------------------------------------------------------------
-    // SUB-TAB 5: PUSAT CETAK DOKUMEN (KHUSUS PIAGAM PENGHARGAAN, BUKAN IJAZAH)
-    // -------------------------------------------------------------------------
     function renderPertemuanTabCetakResmi(ptm, detail, pesertaList) {
       const personOptions = pesertaList.map(p => ({
         id: p.id,
@@ -8938,7 +9599,6 @@
       const filtered = getFilteredSuratList();
 
       container.innerHTML = `
-        <!-- Tab Switcher Surat Masuk & Surat Keluar -->
         <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
           <div class="inline-flex p-1.5 rounded-2xl bg-white border border-scout-sand shadow-xs">
             <button type="button" onclick="uiState.adminTab = 'masuk'; renderAdministrasiView(document.getElementById('main-content')); lucide.createIcons();"
@@ -8973,7 +9633,6 @@
         </div>
 
         ${isMasuk ? `
-          <!-- Banner Informasi Alur Disposisi -->
           <div class="mb-4 p-3.5 rounded-2xl ${isAdmin ? 'bg-emerald-50/90 border-emerald-200 text-emerald-950' : 'bg-amber-50/90 border-amber-200 text-amber-950'} border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="flex items-start sm:items-center gap-2.5">
               <i data-lucide="${isAdmin ? 'shield-check' : 'lock'}" class="w-4 h-4 ${isAdmin ? 'text-scout-forest' : 'text-amber-700'} shrink-0 mt-0.5 sm:mt-0"></i>
@@ -9044,7 +9703,6 @@
       `;
     }
 
-    // Modal Khusus Role Admin: Approve & Isi Disposisi Surat Masuk
     function openDisposisiModal(id) {
       if (!isAdminUser()) {
         showToast('Hanya pengguna dengan role Admin yang dapat menyetujui disposisi surat masuk.', 'error');
@@ -9171,7 +9829,6 @@
       showToast(`Disposisi surat masuk "${appData.suratMasuk[idx].nomor}" berhasil disetujui (${status})!`, 'success');
     }
 
-    // Handler dinamis saat Jenis Surat Keluar diubah pada Modal Surat Keluar
     function handleSuratKeluarJenisChange(jenisVal) {
       const tugasFieldsBox = document.getElementById('srt-tugas-fields');
       const pelatihInput = document.getElementById('srt-tugas-pelatih');
@@ -9253,7 +9910,6 @@
             </div>
 
             ${!isMasuk ? `
-              <!-- BLOK KONDISIONAL SAAT JENIS SURAT = TUGAS -->
               <div id="srt-tugas-fields" class="${isTugasMode ? '' : 'hidden'} p-4 rounded-2xl bg-emerald-50/80 border-2 border-scout-forest/30 space-y-3.5">
                 <div class="flex items-center gap-2 text-xs font-extrabold text-scout-forest">
                   <i data-lucide="file-badge" class="w-4 h-4"></i>
@@ -9395,7 +10051,6 @@
                 class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand text-sm" />
             </div>
 
-            <!-- LAMPIRAN BERKAS SURAT SIAP DOWNLOAD -->
             <div class="p-4 rounded-2xl bg-scout-cream/70 border border-dashed border-scout-khaki space-y-2.5">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
@@ -9558,7 +10213,7 @@
       );
     }
 
-  // =========================================================================
+    // =========================================================================
     // 12. VIEW: LAPORAN (EKSPOR CSV & CETAK KOP RESMI PUSDIKLATCAB)
     // =========================================================================
     function renderLaporanView(container) {
@@ -10773,7 +11428,6 @@
 
             <form onsubmit="saveKwarranParticipant(event)" class="mt-4 space-y-3.5">
               ${!editingParticipant ? `
-                <!-- BAR IMPORT EXCEL DATA PESERTA KWARRAN -->
                 <div class="p-3 rounded-2xl bg-emerald-50/80 border border-scout-forest/30 space-y-2">
                   <div>
                     <p class="text-xs font-extrabold text-scout-forest flex items-center gap-1.5">
@@ -11159,9 +11813,6 @@
       reader.readAsArrayBuffer(file);
     }
 
-    // -------------------------------------------------------------------------
-    // A. TEMPLATE & IMPORT EXCEL — DATA POTENSI PEMBINA
-    // -------------------------------------------------------------------------
     function downloadTemplateExcelPotensi() {
       if (typeof XLSX === 'undefined') {
         showToast('Library Excel belum siap. Silakan muat ulang halaman.', 'error');
@@ -11284,9 +11935,6 @@
       });
     }
 
-    // -------------------------------------------------------------------------
-    // B. TEMPLATE & IMPORT EXCEL — DATA PESERTA BARU (KWARRAN & CABANG)
-    // -------------------------------------------------------------------------
     function downloadTemplateExcelPeserta(mode = 'kwarran') {
       if (typeof XLSX === 'undefined') {
         showToast('Library Excel belum siap. Silakan muat ulang halaman.', 'error');
@@ -11513,7 +12161,10 @@
         'Menunggu Disposisi': 'bg-amber-100 text-amber-900 border-amber-300',
         'Menunggu Disposisi Admin': 'bg-amber-100 text-amber-900 border-amber-300',
         'Sudah Disposisi / Diproses': 'bg-emerald-50 text-emerald-800 border-emerald-300',
-        'Ditindaklanjuti': 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        'Ditindaklanjuti': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        'Terakreditasi': 'bg-emerald-100 text-emerald-900 border-emerald-300',
+        'Aktif': 'bg-emerald-100 text-emerald-900 border-emerald-300',
+        'Dianugerahkan': 'bg-amber-100 text-amber-900 border-amber-300'
       };
       return `<span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${map[status] || 'bg-gray-100 text-gray-700'}">${escapeHtml(status)}</span>`;
     }
@@ -11549,7 +12200,7 @@
           if (freshUser) {
             establishUserSession(freshUser, false);
           }
-          navigateTo(activeRoute || 'dashboard');
+          navigateTo(activeRoute || 'program-kerja');
         }
         lucide.createIcons();
         showToast('Data berhasil disinkronkan dengan Google Spreadsheet.', 'info');
