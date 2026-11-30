@@ -2351,8 +2351,10 @@
         menus.push({ id: 'administrasi', label: 'Administrasi', icon: 'mail' });
       }
 
-      menus.push({ id: 'laporan', label: 'Laporan', icon: 'file-text' });
-
+      if (role !== 'Pelatih') {
+        menus.push({ id: 'laporan', label: 'Laporan', icon: 'file-text' });
+      }
+      
       if (role === 'Admin') {
         menus.push({ id: 'user', label: 'User', icon: 'shield' });
       }
@@ -2430,6 +2432,10 @@
       if (routeId === 'pertemuan-detail' && isPelatihReadOnly()) {
         guardPelatihWriteAction();
         routeId = 'pertemuan';
+      }
+      if (routeId === 'laporan' && isPelatihReadOnly()) {
+        guardPelatihWriteAction();
+        routeId = 'dashboard';
       }
       activeRoute = routeId;
       toggleMobileSidebar(false);
@@ -3773,7 +3779,7 @@
       showToast(`Dokumen "${filename}" berhasil diunduh!`, 'success');
     }
 
-    function renderPelatihTugasSectionHtml(tugasList) {
+    function renderPelatihTugasSectionHtml(tugasList, contextTitle = 'Daftar Penugasan & Surat Tugas Pelatih', contextSubtitle = 'dari Administrasi Surat Keluar Pusdiklatcab Tangerang') {
       if (!isPelatihReadOnly()) return '';
 
       return `
@@ -3785,10 +3791,10 @@
               </div>
               <div>
                 <h4 class="text-sm sm:text-base font-extrabold text-scout-dark">
-                  Daftar Penugasan & Surat Tugas Pelatih (${tugasList.length})
+                  ${escapeHtml(contextTitle)} (${tugasList.length})
                 </h4>
                 <p class="text-xs text-gray-600">
-                  Penugasan resmi untuk <strong>${escapeHtml(currentUser.nama)}</strong> dari Administrasi Surat Keluar Pusdiklatcab Tangerang
+                  Penugasan resmi untuk <strong>${escapeHtml(currentUser.nama)}</strong> ${escapeHtml(contextSubtitle)}
                 </p>
               </div>
             </div>
@@ -3804,18 +3810,20 @@
                   <th class="py-3 px-4 w-12">No</th>
                   <th class="py-3 px-4">Nomor & Tgl Surat</th>
                   <th class="py-3 px-4">Tugas</th>
-                  <th class="py-3 px-4">Jadwal & Lokasi Kursus</th>
+                  <th class="py-3 px-4">Jadwal & Lokasi Kegiatan</th>
                   <th class="py-3 px-4 text-right">Surat Tugas</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-100 text-xs">
                 ${tugasList.map((sk, idx) => {
                   const targetCourse = appData.kursus.find(c => c.id === sk.kursusId);
-                  const namaKursus = targetCourse ? targetCourse.nama : (sk.namaKursus || '-');
-                  const jadwalKursus = targetCourse
-                    ? `${targetCourse.hari && targetCourse.hari !== 'Sesuai Jadwal' ? targetCourse.hari + ', ' : ''}${formatDateRangeIndo(targetCourse.tanggal)}`
+                  const targetPertemuan = (appData.pertemuan || []).find(p => p.id === sk.kursusId);
+                  const targetEvent = targetCourse || targetPertemuan;
+                  const namaKegiatan = targetEvent ? targetEvent.nama : (sk.namaKursus || sk.perihal || '-');
+                  const jadwalKegiatan = targetEvent
+                    ? `${targetEvent.hari && targetEvent.hari !== 'Sesuai Jadwal' ? targetEvent.hari + ', ' : ''}${formatDateRangeIndo(targetEvent.tanggal)}`
                     : '-';
-                  const lokasiKursus = targetCourse ? targetCourse.lokasi : '-';
+                  const lokasiKegiatan = targetEvent ? targetEvent.lokasi : '-';
                   const roleLabel = formatTugasRoleLabel(sk.tugasSebagai);
 
                   return `
@@ -3835,12 +3843,12 @@
                           </span>
                         </div>
                         <p class="text-gray-800 leading-relaxed">
-                          Ditugaskan sebagai <strong class="text-scout-forest">${escapeHtml(roleLabel)}</strong> pada kegiatan <strong>${escapeHtml(namaKursus)}</strong>.
+                          Ditugaskan sebagai <strong class="text-scout-forest">${escapeHtml(roleLabel)}</strong> pada kegiatan <strong>${escapeHtml(namaKegiatan)}</strong>.
                         </p>
                       </td>
                       <td class="py-3.5 px-4 text-gray-700">
-                        <p class="font-semibold text-scout-dark">${escapeHtml(jadwalKursus)}</p>
-                        <p class="text-[11px] text-gray-500 mt-0.5">${escapeHtml(lokasiKursus)}</p>
+                        <p class="font-semibold text-scout-dark">${escapeHtml(jadwalKegiatan)}</p>
+                        <p class="text-[11px] text-gray-500 mt-0.5">${escapeHtml(lokasiKegiatan)}</p>
                       </td>
                       <td class="py-3.5 px-4 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5">
@@ -3965,6 +3973,7 @@
                 <i data-lucide="file-badge" class="w-4 h-4"></i>
                 <span>Lihat & Unduh Surat Tugas (${pelatihTugasList.length})</span>
               </button>
+            ` : `
               <button type="button" onclick="navigateTo('laporan')"
                 class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 font-bold text-xs flex items-center gap-2 transition">
                 <i data-lucide="file-spreadsheet" class="w-4 h-4 text-scout-gold"></i>
@@ -4846,13 +4855,13 @@
               `}
             </div>
 
-            ${readOnly ? `
-              <button type="button" onclick="uiState.laporanType = 'potensi'; navigateTo('laporan');"
-                class="px-4 py-2.5 rounded-xl bg-scout-dark hover:bg-scout-brown text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 transition">
-                <i data-lucide="download" class="w-4 h-4 text-scout-gold"></i>
-                <span>Unduh / Cetak Data Potensi</span>
+            ${!readOnly ? `
+              <button type="button" onclick="openPotensiModal()"
+                class="px-4 py-2.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 transition">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-scout-gold"></i>
+                <span>Tambah Data Potensi</span>
               </button>
-            ` : `
+            ` : ''}
               <button type="button" onclick="openPotensiModal()"
                 class="px-4 py-2.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 transition">
                 <i data-lucide="plus-circle" class="w-4 h-4 text-scout-gold"></i>
@@ -7901,9 +7910,16 @@
       syncCompletedPertemuanToPotensi(appData);
       const readOnly = isPelatihReadOnly();
       const canManage = !readOnly && (currentUser.role === 'Admin' || currentUser.role === 'Panitia');
+      const pelatihTugasList = readOnly ? getSuratTugasForCurrentPelatih() : [];
       const list = getFilteredPertemuanList();
 
       container.innerHTML = `
+        ${readOnly ? renderPelatihTugasSectionHtml(
+          pelatihTugasList,
+          'Daftar Penugasan & Surat Tugas Pelatih',
+          'terkait kegiatan Pertemuan, Pengembangan Kapasitas & Penugasan Pelatih'
+        ) : ''}
+
         <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="flex flex-col sm:flex-row gap-3 flex-1">
             <div class="relative flex-1 max-w-md">
