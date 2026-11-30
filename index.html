@@ -4024,7 +4024,7 @@
 
         ${readOnly ? renderPelatihTugasSectionHtml(pelatihTugasList) : ''}
 
-        <!-- 5 KARTU RINGKASAN STATISTIK UTAMA (TERMASUK JUMLAH KEGIATAN PERTEMUAN) -->
+        <!-- 5 KARTU RINGKASAN STATISTIK UTAMA (TERMASUK KEGIATAN PERTEMUAN) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5 mb-6">
           <!-- 1. Total Data Potensi -->
           <div class="bg-white rounded-2xl p-5 border border-scout-sand/80 shadow-scout flex items-start justify-between gap-3">
@@ -4063,12 +4063,12 @@
             </div>
           </div>
 
-          <!-- 3. Jumlah Kegiatan Pertemuan (TERHUBUNG OTOMATIS KE PERTEMUAN & PENGEMBANGAN KAPASITAS) -->
+          <!-- 3. KEGIATAN PERTEMUAN (TERHUBUNG OTOMATIS KE PERTEMUAN & PENGEMBANGAN KAPASITAS) -->
           <div onclick="${!isKwarran ? `navigateTo('pertemuan')` : ''}"
             class="bg-white rounded-2xl p-5 border border-scout-sand/80 shadow-scout flex items-start justify-between gap-3 ${!isKwarran ? 'cursor-pointer hover:border-scout-forest transition' : ''}">
             <div class="min-w-0">
               <p class="text-[11px] font-extrabold uppercase tracking-wider text-scout-medium">
-                Jumlah Kegiatan Pertemuan
+                KEGIATAN PERTEMUAN
               </p>
               <h4 class="text-2xl sm:text-3xl font-extrabold text-scout-dark mt-1.5">
                 ${pertemuanList.length}
