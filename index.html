@@ -1271,22 +1271,19 @@
       });
 
       data.users = data.users.map(u => {
-        const cleanNama = String(u.nama || '').trim();
-        const cleanPassword = u.password !== undefined && u.password !== null ? String(u.password) : '';
-        if (u.role === 'Kwarran') {
-          const explicitKw = resolveExplicitUserKwarran({ ...u, nama: cleanNama });
+        const baseUser = {
+          ...u,
+          nama: String(u.nama || '').trim(),
+          password: String(u.password !== undefined && u.password !== null ? u.password : '')
+        };
+        if (baseUser.role === 'Kwarran') {
+          const explicitKw = resolveExplicitUserKwarran(baseUser);
           return {
-            ...u,
-            nama: cleanNama,
-            password: cleanPassword,
+            ...baseUser,
             ...buildKwarranMetadata(explicitKw)
           };
         }
-        return {
-          ...u,
-          nama: cleanNama,
-          password: cleanPassword
-        };
+        return baseUser;
       });
 
       if (!data.users.some(u => u.role === 'Kwarran' && isSameKwarran(resolveExplicitUserKwarran(u), 'Curug'))) {
@@ -1375,7 +1372,7 @@
       return data;
     }
 
-    // =========================================================================
+// =========================================================================
     // SINKRONISASI OTOMATIS PENDAFTARAN KURSUS & PESERTA (KWARRAN -> ADMIN)
     // =========================================================================
     function syncKwarranCoursesToAdmin(targetData = appData) {
@@ -1671,7 +1668,7 @@
       });
     }
 
-    // =========================================================================
+// =========================================================================
     // SINKRONISASI OTOMATIS PESERTA LULUS (KWARRAN / KWARCAB -> DATA POTENSI)
     // =========================================================================
     function upsertGraduateIntoPotensi(targetData, course, participant) {
@@ -1972,7 +1969,7 @@
       }
     }
 
-    // =========================================================================
+// =========================================================================
     // KONEKSI REAL-TIME KE GOOGLE SPREADSHEET (APPS SCRIPT doGet & doPost)
     // =========================================================================
     function sanitizeRecordForSheet(recordData) {
@@ -2275,12 +2272,12 @@
     document.getElementById('login-form').addEventListener('submit', function (e) {
       e.preventDefault();
       const username = document.getElementById('login-username').value.trim();
-      const password = String(document.getElementById('login-password').value || '').trim();
+      const password = String(document.getElementById('login-password').value);
       const errBox = document.getElementById('login-error');
 
       const matched = (appData.users || []).find(
         u => String(u.nama || '').trim().toLowerCase() === username.toLowerCase() &&
-             String(u.password !== undefined && u.password !== null ? u.password : '').trim() === password
+             String(u.password !== undefined && u.password !== null ? u.password : '') === password
       );
 
       if (!matched) {
@@ -2322,7 +2319,7 @@
       showToast('Anda telah keluar dari sistem.', 'info');
     }
 
-    // =========================================================================
+// =========================================================================
     // 5. NAVIGASI SIDEBAR DINAMIS BERDASARKAN ROLE (PROGRAM KERJA PALING ATAS)
     // =========================================================================
     function getMenuConfigForRole(role) {
@@ -2364,7 +2361,7 @@
       if (role !== 'Pelatih') {
         menus.push({ id: 'laporan', label: 'Laporan', icon: 'file-text' });
       }
-      
+
       if (role === 'Admin') {
         menus.push({ id: 'user', label: 'User', icon: 'shield' });
       }
@@ -2484,7 +2481,7 @@
           subtitle: scope.isKwarran
             ? `Data potensi pembina pramuka wilayah Kwartir Ranting ${scope.kwarranName}`
             : (readOnly
-              ? 'Database potensi pembina pramuka se-Kabupaten Tangerang (Hanya Lihat — Unduh via Menu Laporan)'
+              ? 'Database potensi pembina pramuka se-Kabupaten Tangerang (Hanya Lihat)'
               : 'Database potensi pembina pramuka se-Kabupaten Tangerang (NTA, Golongan, TTL, Pas Foto 4x6 & Kelulusan Kursus)')
         },
         'kursus': {
@@ -2499,7 +2496,9 @@
         },
         'pertemuan': {
           title: 'Pertemuan dan Pengembangan Kapasitas',
-          subtitle: 'Manajemen kegiatan Karang Pamitran, Gelang Ajar, Orientasi & Pengembangan Kapasitas Pembina'
+          subtitle: readOnly
+            ? 'Daftar penugasan Surat Tugas Anda dan agenda Karang Pamitran, Gelang Ajar & Pengembangan Kapasitas'
+            : 'Manajemen kegiatan Karang Pamitran, Gelang Ajar, Orientasi & Pengembangan Kapasitas Pembina'
         },
         'pertemuan-detail': {
           title: 'Detail Pertemuan dan Pengembangan Kapasitas',
@@ -2712,7 +2711,7 @@
               class="group bg-white rounded-3xl p-6 border border-scout-sand hover:border-scout-forest shadow-scout hover:shadow-xl transition-all duration-200 cursor-pointer flex flex-col justify-between">
               <div>
                 <div class="flex items-start justify-between gap-4 mb-4">
-                  <div class="w-13 h-13 w-12 h-12 rounded-2xl ${c.accentBg} ${c.accentText} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform shrink-0">
+                  <div class="w-12 h-12 rounded-2xl ${c.accentBg} ${c.accentText} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform shrink-0">
                     <i data-lucide="${c.icon}" class="w-6 h-6"></i>
                   </div>
                   <span class="px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wider border ${c.badgeBg}">
@@ -2944,7 +2943,7 @@
         `).join('') || `<tr><td colspan="${readOnly ? 7 : 8}" class="py-10 text-center text-gray-500">Belum ada data Penghargaan yang tercatat.</td></tr>`;
       }
 
-      container.innerHTML = `
+container.innerHTML = `
         <!-- HEADER & TOMBOL KEMBALI KE PROGRAM KERJA -->
         <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout mb-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-scout-sand/70">
@@ -5792,19 +5791,13 @@
               <option value="Selesai" ${uiState.kursusStatus === 'Selesai' ? 'selected' : ''}>Selesai</option>
             </select>
           </div>
-          ${readOnly ? `
-            <button type="button" onclick="uiState.laporanType = 'kursus'; navigateTo('laporan');"
-              class="px-4 py-2.5 rounded-xl bg-scout-dark hover:bg-scout-brown text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 transition">
-              <i data-lucide="download" class="w-4 h-4 text-scout-gold"></i>
-              <span>Unduh / Cetak Rekap Kursus</span>
-            </button>
-          ` : `
+          ${!readOnly ? `
             <button type="button" onclick="openKursusModal()"
               class="px-4 py-2.5 rounded-xl bg-scout-dark hover:bg-scout-brown text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 transition">
               <i data-lucide="plus-circle" class="w-4 h-4 text-scout-gold"></i>
               <span>Tambah Jadwal Kursus</span>
             </button>
-          `}
+          ` : ''}
         </div>
 
         <div id="kursus-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
