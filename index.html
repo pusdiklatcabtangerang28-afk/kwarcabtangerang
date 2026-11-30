@@ -1226,6 +1226,7 @@
       data.akreditasiList = Array.isArray(data.akreditasiList) ? data.akreditasiList : seed.akreditasiList;
       data.sertifikasiList = Array.isArray(data.sertifikasiList) ? data.sertifikasiList : seed.sertifikasiList;
       data.penghargaanList = Array.isArray(data.penghargaanList) ? data.penghargaanList : seed.penghargaanList;
+
       // Normalisasi struktur disposisi & lampiran Surat Masuk
       data.suratMasuk = data.suratMasuk.map(sm => {
         const cleanLampiran = String(sm.lampiran || '').trim();
@@ -1270,14 +1271,22 @@
       });
 
       data.users = data.users.map(u => {
+        const cleanNama = String(u.nama || '').trim();
+        const cleanPassword = u.password !== undefined && u.password !== null ? String(u.password) : '';
         if (u.role === 'Kwarran') {
-          const explicitKw = resolveExplicitUserKwarran(u);
+          const explicitKw = resolveExplicitUserKwarran({ ...u, nama: cleanNama });
           return {
             ...u,
+            nama: cleanNama,
+            password: cleanPassword,
             ...buildKwarranMetadata(explicitKw)
           };
         }
-        return u;
+        return {
+          ...u,
+          nama: cleanNama,
+          password: cleanPassword
+        };
       });
 
       if (!data.users.some(u => u.role === 'Kwarran' && isSameKwarran(resolveExplicitUserKwarran(u), 'Curug'))) {
@@ -2266,11 +2275,12 @@
     document.getElementById('login-form').addEventListener('submit', function (e) {
       e.preventDefault();
       const username = document.getElementById('login-username').value.trim();
-      const password = document.getElementById('login-password').value;
+      const password = String(document.getElementById('login-password').value || '').trim();
       const errBox = document.getElementById('login-error');
 
-      const matched = appData.users.find(
-        u => u.nama.toLowerCase() === username.toLowerCase() && u.password === password
+      const matched = (appData.users || []).find(
+        u => String(u.nama || '').trim().toLowerCase() === username.toLowerCase() &&
+             String(u.password !== undefined && u.password !== null ? u.password : '').trim() === password
       );
 
       if (!matched) {
@@ -3974,12 +3984,6 @@
                 <span>Lihat & Unduh Surat Tugas (${pelatihTugasList.length})</span>
               </button>
             ` : `
-              <button type="button" onclick="navigateTo('laporan')"
-                class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 font-bold text-xs flex items-center gap-2 transition">
-                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-scout-gold"></i>
-                <span>Unduh Laporan</span>
-              </button>
-            
               <button type="button" onclick="navigateTo('data-potensi')"
                 class="px-4 py-2.5 rounded-xl bg-scout-gold hover:bg-amber-400 text-scout-dark font-extrabold text-xs flex items-center gap-2 shadow-sm transition">
                 <i data-lucide="users" class="w-4 h-4"></i>
@@ -4862,12 +4866,6 @@
                 <span>Tambah Data Potensi</span>
               </button>
             ` : ''}
-              <button type="button" onclick="openPotensiModal()"
-                class="px-4 py-2.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm shrink-0 transition">
-                <i data-lucide="plus-circle" class="w-4 h-4 text-scout-gold"></i>
-                <span>Tambah Data Potensi</span>
-              </button>
-            `}
           </div>
 
           <div class="overflow-x-auto">
