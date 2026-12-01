@@ -3234,19 +3234,7 @@
         />
       `;
     }
-      return `
-        <svg viewBox="0 0 64 64" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M32 4L56 14V31C56 45.8 45.7 57.5 32 61C18.3 57.5 8 45.8 8 31V14L32 4Z" fill="#3E2723" stroke="#D4AF37" stroke-width="3"/>
-          <path d="M32 10L50 17.5V30.5C50 42.2 42.1 51.6 32 54.6C21.9 51.6 14 42.2 14 30.5V17.5L32 10Z" fill="#2E5A36"/>
-          <path d="M32 15C34.2 21 34.5 26 32 31C29.5 26 29.8 21 32 15Z" fill="#D4AF37"/>
-          <path d="M23 26C27 26.5 29.5 28.5 31 32C26.5 32 24 30 23 26Z" fill="#D4AF37"/>
-          <path d="M41 26C37 26.5 34.5 28.5 33 32C37.5 32 40 30 41 26Z" fill="#D4AF37"/>
-          <rect x="30.5" y="31" width="3" height="16" rx="1.5" fill="#F3E5AB"/>
-          <circle cx="32" cy="36" r="3" fill="#D4AF37"/>
-        </svg>
-      `;
-    }
-
+      
     function getPembinaInitials(nama) {
       const cleaned = (nama || 'P').replace(/^kak\s+/i, '').trim();
       const parts = cleaned.split(/\s+/).filter(Boolean);
