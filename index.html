@@ -967,7 +967,7 @@
           telepon: '081905637437',
           email: 'pusdiklatcab@pramukatangerang.or.id',
           alamat: 'Jl. Diklaat Pemda / Kitri Bakti Ds. Curug Wetan RT 04/06 Kec. Curug - Tangerang',
-          logoUrl: '',
+          logoUrl: './logo-pusdiklatcab.png',
           spreadsheetUrl: ''
         },
         users: [
@@ -1211,6 +1211,9 @@
       const seed = createInitialSeedData();
       const data = Object.assign({}, seed, raw || {});
       data.profile = Object.assign({}, seed.profile, data.profile || {});
+      if (!String(data.profile.logoUrl || '').trim()) {
+        data.profile.logoUrl = './logo-pusdiklatcab.png';
+      }
       if (data.profile.ntaKapus) {
         data.profile.ntaKapus = normalizeExistingNta(data.profile.ntaKapus) || seed.profile.ntaKapus;
       }
@@ -3217,10 +3220,20 @@
     // =========================================================================
     // 6. UTILITAS UI, BRANDING LOGO, FOTO PEMBINA / PESERTA 4x6, TOAST, & MODAL
     // =========================================================================
-    function getLogoHtml() {
-      if (appData.profile && appData.profile.logoUrl) {
-        return `<img src="${appData.profile.logoUrl}" alt="Logo Pusdiklatcab Tangerang" class="w-full h-full object-contain rounded-lg" />`;
-      }
+   function getLogoHtml() {
+      const logoSrc = (appData.profile && String(appData.profile.logoUrl || '').trim())
+        ? appData.profile.logoUrl.trim()
+        : './logo-pusdiklatcab.png';
+
+      return `
+        <img
+          src="${escapeHtml(logoSrc)}"
+          alt="Logo Pusdiklatcab Tangerang"
+          class="w-full h-full object-contain rounded-lg"
+          onerror="this.onerror=null; this.outerHTML='<svg viewBox=\\'0 0 64 64\\' class=\\'w-full h-full\\' fill=\\'none\\' xmlns=\\'http://www.w3.org/2000/svg\\'><path d=\\'M32 4L56 14V31C56 45.8 45.7 57.5 32 61C18.3 57.5 8 45.8 8 31V14L32 4Z\\' fill=\\'#3E2723\\' stroke=\\'#D4AF37\\' stroke-width=\\'3\\'/><path d=\\'M32 10L50 17.5V30.5C50 42.2 42.1 51.6 32 54.6C21.9 51.6 14 42.2 14 30.5V17.5L32 10Z\\' fill=\\'#2E5A36\\'/><circle cx=\\'32\\' cy=\\'34\\' r=\\'6\\' fill=\\'#D4AF37\\'/></svg>';"
+        />
+      `;
+    }
       return `
         <svg viewBox="0 0 64 64" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M32 4L56 14V31C56 45.8 45.7 57.5 32 61C18.3 57.5 8 45.8 8 31V14L32 4Z" fill="#3E2723" stroke="#D4AF37" stroke-width="3"/>
@@ -4609,15 +4622,15 @@
       reader.readAsDataURL(file);
     }
 
-    function resetProfileLogo() {
+   function resetProfileLogo() {
       if (guardPelatihWriteAction()) return;
-      appData.profile.logoUrl = '';
+      appData.profile.logoUrl = './logo-pusdiklatcab.png';
       saveAppData();
       pushRecordToGoogleSheet('profile', 'upsert', appData.profile);
       renderBrandLogos();
       renderProfileView(document.getElementById('main-content'));
       lucide.createIcons();
-      showToast('Logo dikembalikan ke lambang default Pramuka Tangerang.', 'info');
+      showToast('Logo dikembalikan ke file resmi logo-pusdiklatcab.png.', 'info');
     }
 
     function toggleProfileSpreadsheetUrl() {
