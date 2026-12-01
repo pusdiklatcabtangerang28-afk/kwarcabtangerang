@@ -1,3 +1,4 @@
+<!-- --------- bagian pertama --------- -->
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -170,7 +171,9 @@
       </div>
     </div>
   </div>
+<!-- --------- akhir bagian pertama --------- -->
 
+  <!-- --------- bagian kedua --------- -->
   <!-- ===================================================================== -->
   <!-- HALAMAN LOGIN (TAMPIL JIKA BELUM LOGIN)                               -->
   <!-- ===================================================================== -->
@@ -398,7 +401,9 @@
       </footer>
     </div>
   </div>
+<!-- --------- akhir bagian kedua --------- -->
 
+  <!-- --------- bagian ketiga --------- -->
   <!-- ===================================================================== -->
   <!-- LOGIKA APLIKASI JAVASCRIPT                                            -->
   <!-- ===================================================================== -->
@@ -410,7 +415,10 @@
     const SESSION_STORAGE_KEY = 'pusdiklatcab_tangerang_session_v1';
 
     // TEMPELKAN URL WEB APP GOOGLE APPS SCRIPT ANDA DI SINI (atau isi via Menu Profile):
-    const GOOGLE_SCRIPT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyKxsElDUdArRSDL_5bJMiDm2aQLwaFBc7hIdXLaaLSH2KMUrSzsFvA8KrfmgfWHVS0Ng/exec';
+    const GOOGLE_SCRIPT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbz7ZcKE8MD1Be28bm_SGgLGwYY8HefmyK9ZCLYZa3ZQS-v0adY1qKhsD9YucUDJJbWExQ/exec';
+
+    // Batas ukuran file PDF Surat Permohonan Kwarran (maksimal 2.5 MB agar aman untuk GAS/Drive/Payload)
+    const MAX_SURAT_PERMOHONAN_PDF_BYTES = 2.5 * 1024 * 1024;
 
     // =========================================================================
     // ENGINE LIVE SEARCH REAL-TIME (DEBOUNCE + PARTIAL MATCH + ZERO FOCUS LOSS)
@@ -899,7 +907,9 @@
       const lower = String(roleTugas || '').trim().toLowerCase();
       return lower === 'panitia' || lower === 'sekretaris kursus';
     }
+<!-- --------- akhir bagian ketiga --------- -->
 
+  /* --------- bagian keempat --------- */
     // =========================================================================
     // 2. STATE & DATA AWAL (SEED DATA REALISTIS KABUPATEN TANGERANG)
     // =========================================================================
@@ -1051,7 +1061,13 @@
             sourceType: 'cabang',
             sourceKwarran: '',
             sourceCourseId: '',
-            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED
+            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED,
+            suratPermohonanName: '',
+            suratPermohonanSize: '',
+            suratPermohonanBase64: '',
+            suratPermohonanDataUrl: '',
+            suratPermohonanUrl: '',
+            suratPermohonanDriveId: ''
           },
           {
             id: 'krs_2',
@@ -1069,7 +1085,13 @@
             sourceType: 'cabang',
             sourceKwarran: '',
             sourceCourseId: '',
-            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED
+            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED,
+            suratPermohonanName: '',
+            suratPermohonanSize: '',
+            suratPermohonanBase64: '',
+            suratPermohonanDataUrl: '',
+            suratPermohonanUrl: '',
+            suratPermohonanDriveId: ''
           },
           {
             id: 'krs_3',
@@ -1087,7 +1109,13 @@
             sourceType: 'cabang',
             sourceKwarran: '',
             sourceCourseId: '',
-            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED
+            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED,
+            suratPermohonanName: '',
+            suratPermohonanSize: '',
+            suratPermohonanBase64: '',
+            suratPermohonanDataUrl: '',
+            suratPermohonanUrl: '',
+            suratPermohonanDriveId: ''
           }
         ],
         courseDetails: {},
@@ -1132,7 +1160,13 @@
             createdAt: '2026-11-18',
             approvalStatus: KWARRAN_COURSE_STATUS_APPROVED,
             approvedAt: '19 November 2026, 10:00 WIB',
-            approvedBy: 'Admin Utama'
+            approvedBy: 'Admin Utama',
+            suratPermohonanName: '',
+            suratPermohonanSize: '',
+            suratPermohonanBase64: '',
+            suratPermohonanDataUrl: '',
+            suratPermohonanUrl: '',
+            suratPermohonanDriveId: ''
           },
           {
             id: 'kc_curug_1',
@@ -1145,7 +1179,13 @@
             createdAt: '2026-11-20',
             approvalStatus: KWARRAN_COURSE_STATUS_PENDING,
             approvedAt: '',
-            approvedBy: ''
+            approvedBy: '',
+            suratPermohonanName: '',
+            suratPermohonanSize: '',
+            suratPermohonanBase64: '',
+            suratPermohonanDataUrl: '',
+            suratPermohonanUrl: '',
+            suratPermohonanDriveId: ''
           }
         ],
         kwarranParticipants: [
@@ -1357,13 +1397,26 @@
         const linkedAdmin = data.kursus.find(k => k.sourceCourseId === c.id || k.id === `krs_sync_${c.id}`);
         const rawApproval = c.approvalStatus || (linkedAdmin ? linkedAdmin.approvalStatus : '');
         const normalizedApproval = normalizeKwarranCourseApprovalStatus(rawApproval);
+        const pdfName = String(c.suratPermohonanName || (linkedAdmin && linkedAdmin.suratPermohonanName) || '').trim();
+        const pdfSize = String(c.suratPermohonanSize || (linkedAdmin && linkedAdmin.suratPermohonanSize) || '').trim();
+        const pdfBase64 = String(c.suratPermohonanBase64 || (linkedAdmin && linkedAdmin.suratPermohonanBase64) || '').trim();
+        const pdfDataUrl = String(c.suratPermohonanDataUrl || (linkedAdmin && linkedAdmin.suratPermohonanDataUrl) || '').trim();
+        const pdfUrl = String(c.suratPermohonanUrl || (linkedAdmin && linkedAdmin.suratPermohonanUrl) || '').trim();
+        const pdfDriveId = String(c.suratPermohonanDriveId || (linkedAdmin && linkedAdmin.suratPermohonanDriveId) || '').trim();
+
         return {
           ...c,
           kwarran: kw,
           kwarran_id: c.kwarran_id || buildKwarranMetadata(kw).kwarran_id,
           approvalStatus: normalizedApproval,
           approvedAt: c.approvedAt || (linkedAdmin ? linkedAdmin.approvedAt || '' : ''),
-          approvedBy: c.approvedBy || (linkedAdmin ? linkedAdmin.approvedBy || '' : '')
+          approvedBy: c.approvedBy || (linkedAdmin ? linkedAdmin.approvedBy || '' : ''),
+          suratPermohonanName: pdfName,
+          suratPermohonanSize: pdfSize,
+          suratPermohonanBase64: pdfBase64,
+          suratPermohonanDataUrl: pdfDataUrl,
+          suratPermohonanUrl: pdfUrl,
+          suratPermohonanDriveId: pdfDriveId
         };
       });
 
@@ -1401,7 +1454,13 @@
           sourceCourseId: k.sourceCourseId || '',
           approvalStatus: resolvedApproval,
           approvedAt: k.approvedAt || (parentKc ? parentKc.approvedAt || '' : ''),
-          approvedBy: k.approvedBy || (parentKc ? parentKc.approvedBy || '' : '')
+          approvedBy: k.approvedBy || (parentKc ? parentKc.approvedBy || '' : ''),
+          suratPermohonanName: k.suratPermohonanName || (parentKc ? parentKc.suratPermohonanName || '' : ''),
+          suratPermohonanSize: k.suratPermohonanSize || (parentKc ? parentKc.suratPermohonanSize || '' : ''),
+          suratPermohonanBase64: k.suratPermohonanBase64 || (parentKc ? parentKc.suratPermohonanBase64 || '' : ''),
+          suratPermohonanDataUrl: k.suratPermohonanDataUrl || (parentKc ? parentKc.suratPermohonanDataUrl || '' : ''),
+          suratPermohonanUrl: k.suratPermohonanUrl || (parentKc ? parentKc.suratPermohonanUrl || '' : ''),
+          suratPermohonanDriveId: k.suratPermohonanDriveId || (parentKc ? parentKc.suratPermohonanDriveId || '' : '')
         };
       });
 
@@ -1448,9 +1507,22 @@
         const resolvedApprovedAt = kc.approvedAt || (existingPrev ? existingPrev.approvedAt || '' : '');
         const resolvedApprovedBy = kc.approvedBy || (existingPrev ? existingPrev.approvedBy || '' : '');
 
+        const pdfName = String(kc.suratPermohonanName || (existingPrev && existingPrev.suratPermohonanName) || '').trim();
+        const pdfSize = String(kc.suratPermohonanSize || (existingPrev && existingPrev.suratPermohonanSize) || '').trim();
+        const pdfBase64 = String(kc.suratPermohonanBase64 || (existingPrev && existingPrev.suratPermohonanBase64) || '').trim();
+        const pdfDataUrl = String(kc.suratPermohonanDataUrl || (existingPrev && existingPrev.suratPermohonanDataUrl) || '').trim();
+        const pdfUrl = String(kc.suratPermohonanUrl || (existingPrev && existingPrev.suratPermohonanUrl) || '').trim();
+        const pdfDriveId = String(kc.suratPermohonanDriveId || (existingPrev && existingPrev.suratPermohonanDriveId) || '').trim();
+
         kc.approvalStatus = resolvedApproval;
         kc.approvedAt = resolvedApprovedAt;
         kc.approvedBy = resolvedApprovedBy;
+        kc.suratPermohonanName = pdfName;
+        kc.suratPermohonanSize = pdfSize;
+        kc.suratPermohonanBase64 = pdfBase64;
+        kc.suratPermohonanDataUrl = pdfDataUrl;
+        kc.suratPermohonanUrl = pdfUrl;
+        kc.suratPermohonanDriveId = pdfDriveId;
 
         if (existingIdx !== -1) {
           const prev = targetData.kursus[existingIdx];
@@ -1468,7 +1540,13 @@
             sourceCourseId: kc.id,
             approvalStatus: resolvedApproval,
             approvedAt: resolvedApprovedAt,
-            approvedBy: resolvedApprovedBy
+            approvedBy: resolvedApprovedBy,
+            suratPermohonanName: pdfName,
+            suratPermohonanSize: pdfSize,
+            suratPermohonanBase64: pdfBase64,
+            suratPermohonanDataUrl: pdfDataUrl,
+            suratPermohonanUrl: pdfUrl,
+            suratPermohonanDriveId: pdfDriveId
           };
         } else {
           targetData.kursus.unshift({
@@ -1489,12 +1567,20 @@
             sourceCourseId: kc.id,
             approvalStatus: resolvedApproval,
             approvedAt: resolvedApprovedAt,
-            approvedBy: resolvedApprovedBy
+            approvedBy: resolvedApprovedBy,
+            suratPermohonanName: pdfName,
+            suratPermohonanSize: pdfSize,
+            suratPermohonanBase64: pdfBase64,
+            suratPermohonanDataUrl: pdfDataUrl,
+            suratPermohonanUrl: pdfUrl,
+            suratPermohonanDriveId: pdfDriveId
           });
         }
       });
     }
+/* --------- akhir bagian keempat --------- */
 
+    /* --------- bagian kelima --------- */
     // =========================================================================
     // SINKRONISASI OTOMATIS SURAT TUGAS (SURAT KELUAR -> ABSENSI PELATIH/PANITIA)
     // =========================================================================
@@ -1945,7 +2031,9 @@
 
       return { added: addedCount, skipped: skippedCount };
     }
+/* --------- akhir bagian kelima --------- */
 
+    /* --------- bagian keenam --------- */
     function loadAppData() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -2017,7 +2105,9 @@
       kwarranEditingParticipantId: null,
       kwarranParticipantSearch: '',
       kwarranParticipantDraftPhoto: '',
-      cabangParticipantDraftPhoto: ''
+      cabangParticipantDraftPhoto: '',
+      // State Draf Upload Surat Permohonan PDF saat Kwarran mendaftarkan kursus
+      kwarranSuratPermohonanDraft: null
     };
 
     function saveAppData() {
@@ -2184,7 +2274,9 @@
       }
       return false;
     }
+/* --------- akhir bagian keenam --------- */
 
+    /* --------- bagian ketujuh --------- */
     // =========================================================================
     // 3. RESOLUSI SCOPE WILAYAH & ISOLASI DATA KWARRAN
     // =========================================================================
@@ -2272,6 +2364,7 @@
       uiState.kwarranParticipantSearch = '';
       uiState.kwarranParticipantDraftPhoto = '';
       uiState.cabangParticipantDraftPhoto = '';
+      uiState.kwarranSuratPermohonanDraft = null;
     }
 
     // =========================================================================
@@ -2644,7 +2737,9 @@
 
       lucide.createIcons();
     }
+/* --------- akhir bagian ketujuh --------- */
 
+    /* --------- bagian kedelapan --------- */
     // =========================================================================
     // 5B. VIEW: PROGRAM KERJA (4 PILAR UTAMA & SUB-HALAMAN AKREDITASI/SERTIFIKASI/PENGHARGAAN)
     // =========================================================================
@@ -3275,7 +3370,9 @@
         }
       );
     }
+/* --------- akhir bagian kedelapan --------- */
 
+    /* --------- bagian kesembilan --------- */
     // =========================================================================
     // 6. UTILITAS UI, BRANDING LOGO, FOTO PEMBINA / PESERTA 4x6, TOAST, & MODAL
     // =========================================================================
@@ -3967,7 +4064,9 @@
         </div>
       `;
     }
+/* --------- akhir bagian kesembilan --------- */
 
+    /* --------- bagian kesepuluh --------- */
     // =========================================================================
     // 7. VIEW: DASHBOARD (TERFILTER KETAT SESUAI ROLE & WILAYAH KWARRAN)
     // =========================================================================
@@ -4496,7 +4595,9 @@
         });
       }
     }
+/* --------- akhir bagian kesepuluh --------- */
 
+    /* --------- bagian kesebelas --------- */
     // =========================================================================
     // 8. VIEW: PROFILE PUSDIKLATCAB (ADMIN: EDIT KAPUSDIKLATCAB, LOGO & GAS URL)
     // =========================================================================
@@ -5075,7 +5176,9 @@
         </div>
       `;
     }
+/* --------- akhir bagian kesebelas --------- */
 
+    /* --------- bagian kedua belas --------- */
     function openPotensiDocPrintModal(id, docType) {
       if (!isAdminRoleActive()) {
         showToast('Akses ditolak: Fitur cetak SHB/SHL hanya tersedia untuk Admin.', 'error');
@@ -5760,10 +5863,270 @@
         }
       );
     }
+/* --------- akhir bagian kedua belas --------- */
 
+    /* --------- bagian ketiga belas --------- */
     // =========================================================================
-    // 10. VIEW: KURSUS (ADMIN APPROVE KURSUS KWARRAN + LIVE SEARCH + DETAIL)
+    // 10. VIEW: KURSUS (SURAT PERMOHONAN PDF + ADMIN APPROVE + LIVE SEARCH)
     // =========================================================================
+    function buildSuratPermohonanFileName(courseObj) {
+      const kwLabel = String(
+        (courseObj && (courseObj.sourceKwarran || courseObj.kwarran)) || 'Kwarran'
+      )
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const kursusLabel = String(
+        (courseObj && (courseObj.nama || courseObj.namaKursus || courseObj.jenjang)) || 'Kursus'
+      )
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .slice(0, 45);
+      const rawName = String(courseObj && courseObj.suratPermohonanName || '').trim();
+      if (rawName) {
+        return rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`;
+      }
+      return `Surat_Permohonan_Kursus_${kwLabel}_${kursusLabel || 'Pusdiklatcab'}.pdf`;
+    }
+
+    function resolveSuratPermohonanSourceUrl(courseObj) {
+      if (!courseObj || typeof courseObj !== 'object') return '';
+      const directUrl = String(courseObj.suratPermohonanUrl || '').trim();
+      if (directUrl) return directUrl;
+
+      const dataUrl = String(courseObj.suratPermohonanDataUrl || '').trim();
+      if (dataUrl) return dataUrl;
+
+      const b64 = String(courseObj.suratPermohonanBase64 || '').trim();
+      if (b64) {
+        if (b64.startsWith('data:')) return b64;
+        return `data:application/pdf;base64,${b64}`;
+      }
+      return '';
+    }
+
+    function findCourseRecordForSuratPermohonan(courseId) {
+      const fromKursus = (appData.kursus || []).find(c => c.id === courseId);
+      if (fromKursus) {
+        const parentKw = fromKursus.sourceCourseId
+          ? (appData.kwarranCourses || []).find(kc => kc.id === fromKursus.sourceCourseId)
+          : null;
+        return Object.assign({}, parentKw || {}, fromKursus);
+      }
+      const fromKw = (appData.kwarranCourses || []).find(kc => kc.id === courseId);
+      return fromKw || null;
+    }
+
+    function viewSuratPermohonanPdf(courseId) {
+      const course = findCourseRecordForSuratPermohonan(courseId);
+      const srcUrl = resolveSuratPermohonanSourceUrl(course);
+      const fileName = buildSuratPermohonanFileName(course);
+
+      if (!srcUrl) {
+        showToast('File PDF Surat Permohonan belum tersedia pada pengajuan kursus ini.', 'info');
+        return;
+      }
+
+      if (/^https?:\/\//i.test(srcUrl)) {
+        window.open(srcUrl, '_blank', 'noopener,noreferrer');
+        showToast(`Membuka Surat Permohonan "${fileName}" di tab baru...`, 'info');
+        return;
+      }
+
+      let blobUrl = '';
+      try {
+        if (srcUrl.startsWith('data:')) {
+          const commaIdx = srcUrl.indexOf(',');
+          const b64Part = commaIdx !== -1 ? srcUrl.slice(commaIdx + 1) : '';
+          const byteChars = atob(b64Part);
+          const byteNums = new Array(byteChars.length);
+          for (let i = 0; i < byteChars.length; i++) {
+            byteNums[i] = byteChars.charCodeAt(i);
+          }
+          const pdfBlob = new Blob([new Uint8Array(byteNums)], { type: 'application/pdf' });
+          blobUrl = URL.createObjectURL(pdfBlob);
+        }
+      } catch (err) {
+        console.warn('Gagal membuat Blob URL pratinjau PDF, memakai data URL langsung:', err);
+      }
+
+      const viewerSrc = blobUrl || srcUrl;
+      const kwTitle = course && (course.sourceKwarran || course.kwarran)
+        ? `Kwarran ${course.sourceKwarran || course.kwarran}`
+        : 'Pengajuan Kursus';
+
+      openFormModal(
+        `Surat Permohonan Kursus (PDF) — ${kwTitle}`,
+        `
+          <div class="space-y-4">
+            <div class="p-3.5 rounded-2xl bg-scout-cream/70 border border-scout-sand flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+                  <i data-lucide="file-text" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="font-extrabold text-scout-dark truncate">${escapeHtml(fileName)}</p>
+                  <p class="text-[11px] text-gray-600">
+                    ${escapeHtml(course && (course.nama || course.namaKursus) ? (course.nama || course.namaKursus) : 'Surat Permohonan Kursus')}
+                    ${course && course.suratPermohonanSize ? ` • ${escapeHtml(course.suratPermohonanSize)}` : ''}
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="downloadSuratPermohonanPdf('${courseId}')"
+                  class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-xs transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5 text-scout-gold"></i>
+                  <span>Download Surat</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="w-full h-[58vh] rounded-2xl border border-scout-sand bg-gray-100 overflow-hidden">
+              <iframe src="${viewerSrc}" title="${escapeHtml(fileName)}" class="w-full h-full border-0"></iframe>
+            </div>
+
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span>Jika pratinjau PDF di browser Anda tidak tampil otomatis, silakan klik <strong>Download Surat</strong> atau buka di tab baru.</span>
+              <a href="${viewerSrc}" target="_blank" rel="noopener noreferrer"
+                class="font-extrabold underline text-scout-dark shrink-0">
+                Buka di Tab Baru &rarr;
+              </a>
+            </div>
+          </div>
+        `
+      );
+
+      if (blobUrl) {
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      }
+    }
+
+    function downloadSuratPermohonanPdf(courseId) {
+      const course = findCourseRecordForSuratPermohonan(courseId);
+      const srcUrl = resolveSuratPermohonanSourceUrl(course);
+      const downloadName = buildSuratPermohonanFileName(course);
+
+      if (!srcUrl) {
+        showToast('File PDF Surat Permohonan belum tersedia untuk diunduh.', 'info');
+        return;
+      }
+
+      if (/^https?:\/\//i.test(srcUrl)) {
+        const link = document.createElement('a');
+        link.href = srcUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.download = downloadName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast(`Membuka/mengunduh "${downloadName}"...`, 'success');
+        return;
+      }
+
+      try {
+        if (srcUrl.startsWith('data:')) {
+          const commaIdx = srcUrl.indexOf(',');
+          const b64Part = commaIdx !== -1 ? srcUrl.slice(commaIdx + 1) : '';
+          const byteChars = atob(b64Part);
+          const byteNums = new Array(byteChars.length);
+          for (let i = 0; i < byteChars.length; i++) {
+            byteNums[i] = byteChars.charCodeAt(i);
+          }
+          const pdfBlob = new Blob([new Uint8Array(byteNums)], { type: 'application/pdf' });
+          const blobUrl = URL.createObjectURL(pdfBlob);
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.download = downloadName;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+          showToast(`Mengunduh "${downloadName}"...`, 'success');
+          return;
+        }
+      } catch (err) {
+        console.warn('Gagal mengunduh via Blob PDF, fallback ke link langsung:', err);
+      }
+
+      const fallbackLink = document.createElement('a');
+      fallbackLink.href = srcUrl;
+      fallbackLink.download = downloadName;
+      document.body.appendChild(fallbackLink);
+      fallbackLink.click();
+      document.body.removeChild(fallbackLink);
+      showToast(`Mengunduh "${downloadName}"...`, 'success');
+    }
+
+    function renderAdminSuratPermohonanApprovalBlockHtml(course, compact = false) {
+      if (!isAdminUser() || !course || course.sourceType !== 'kwarran') return '';
+      const isApproved = isKwarranCourseApproved(course);
+      if (isApproved) return '';
+
+      const fileName = buildSuratPermohonanFileName(course);
+      const hasPdf = Boolean(resolveSuratPermohonanSourceUrl(course));
+
+      return `
+        <div class="${compact ? 'mt-3' : 'mt-3.5'} p-3.5 rounded-2xl bg-amber-50/90 border-2 border-amber-300 space-y-3" onclick="event.stopPropagation()">
+          <!-- PANEL DOKUMEN SURAT PERMOHONAN KURSUS (PDF) TEPAT DI ATAS TOMBOL SETUJUI / APPROVE -->
+          <div class="p-3 rounded-xl bg-white border border-scout-sand flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-lg ${hasPdf ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-500'} flex items-center justify-center shrink-0">
+                <i data-lucide="${hasPdf ? 'file-text' : 'file-x'}" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-scout-brown">
+                  Surat Permohonan Kursus (PDF)
+                </p>
+                ${hasPdf ? `
+                  <p class="text-xs font-bold text-scout-dark truncate" title="${escapeHtml(fileName)}">
+                    ${escapeHtml(fileName)}
+                  </p>
+                  ${course.suratPermohonanSize ? `<p class="text-[10px] text-gray-500">Ukuran: ${escapeHtml(course.suratPermohonanSize)}</p>` : ''}
+                ` : `
+                  <p class="text-xs font-semibold text-gray-500 italic">File PDF Surat Permohonan belum dilampirkan</p>
+                `}
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button type="button" onclick="viewSuratPermohonanPdf('${course.id}')"
+                ${!hasPdf ? 'disabled' : ''}
+                class="px-3 py-1.5 rounded-xl bg-scout-cream hover:bg-scout-sand/70 disabled:opacity-45 text-scout-dark border border-scout-sand font-bold text-[11px] inline-flex items-center gap-1 transition"
+                title="Lihat pratinjau Surat Permohonan (PDF)">
+                <i data-lucide="eye" class="w-3.5 h-3.5 text-scout-brown"></i>
+                <span>Lihat Surat</span>
+              </button>
+              <button type="button" onclick="downloadSuratPermohonanPdf('${course.id}')"
+                ${!hasPdf ? 'disabled' : ''}
+                class="px-3 py-1.5 rounded-xl bg-scout-dark hover:bg-scout-brown disabled:opacity-45 text-white font-bold text-[11px] inline-flex items-center gap-1 transition"
+                title="Unduh file Surat Permohonan (PDF)">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-scout-gold"></i>
+                <span>Download Surat</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- TOMBOL SETUJUI / APPROVE KURSUS -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-0.5">
+            <div class="flex items-start gap-2">
+              <i data-lucide="clock" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
+              <div>
+                <p class="font-extrabold text-amber-950 text-xs">Menunggu Persetujuan Pusdiklatcab</p>
+                <p class="text-[11px] text-amber-800 mt-0.5">
+                  Periksa Surat Permohonan (PDF), lalu klik <strong>Setujui / Approve Kursus</strong> untuk membuka Input Data Peserta Kwarran ${escapeHtml(course.sourceKwarran)}.
+                </p>
+              </div>
+            </div>
+            <button type="button" onclick="approveKwarranCourseByAdmin('${course.id}')"
+              class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-extrabold text-[11px] inline-flex items-center gap-1.5 shadow-sm shrink-0 transition">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-scout-gold"></i>
+              <span>Setujui / Approve Kursus</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     function approveKwarranCourseByAdmin(adminCourseId) {
       if (!isAdminUser()) {
         showToast('Akses ditolak: Hanya Admin Pusdiklatcab yang dapat menyetujui kursus Kwarran.', 'error');
@@ -5829,7 +6192,8 @@
             k.pelatih,
             k.panitia,
             k.sourceKwarran,
-            k.approvalStatus
+            k.approvalStatus,
+            k.suratPermohonanName
           ]);
         }
         return true;
@@ -5870,24 +6234,7 @@
               </div>
               <h4 class="text-base font-extrabold text-scout-dark leading-snug">${escapeHtml(k.nama)}</h4>
 
-              ${isKwarranOrigin && !isApproved ? `
-                <div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" onclick="event.stopPropagation()">
-                  <div class="flex items-start gap-2">
-                    <i data-lucide="clock" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
-                    <div>
-                      <p class="font-extrabold text-amber-950">Menunggu Persetujuan Pusdiklatcab</p>
-                      <p class="text-[11px] text-amber-800 mt-0.5">Input Data Peserta pada akun Kwarran ${escapeHtml(k.sourceKwarran)} terkunci hingga disetujui Admin.</p>
-                    </div>
-                  </div>
-                  ${isAdmin ? `
-                    <button type="button" onclick="approveKwarranCourseByAdmin('${k.id}')"
-                      class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-extrabold text-[11px] inline-flex items-center gap-1.5 shadow-sm shrink-0 transition">
-                      <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-scout-gold"></i>
-                      <span>Setujui / Approve Kursus</span>
-                    </button>
-                  ` : ''}
-                </div>
-              ` : ''}
+              ${isKwarranOrigin && !isApproved ? renderAdminSuratPermohonanApprovalBlockHtml(k, false) : ''}
 
               ${isKwarranOrigin && isApproved && k.approvedAt ? `
                 <div class="mt-2.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 flex items-center gap-1.5">
@@ -5947,13 +6294,6 @@
               ${!readOnly ? `
                 <div class="flex flex-wrap items-center justify-between gap-2" onclick="event.stopPropagation()">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    ${isAdmin && isKwarranOrigin && !isApproved ? `
-                      <button type="button" onclick="approveKwarranCourseByAdmin('${k.id}')"
-                        class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition">
-                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-scout-gold"></i>
-                        <span>Setujui / Approve Kursus</span>
-                      </button>
-                    ` : ''}
                     ${isAdmin ? `
                       <button type="button" onclick="openAdminCourseDetail('${k.id}')"
                         class="px-3.5 py-2 rounded-xl ${isKwarranOrigin && !isApproved ? 'bg-scout-dark hover:bg-scout-brown' : 'bg-scout-forest hover:bg-scout-forestDark'} text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition">
@@ -6036,7 +6376,7 @@
               </div>
               <div>
                 <p class="font-extrabold text-amber-950 text-sm">Ada ${pendingKwarranCount} Pengajuan Kursus Kwarran Menunggu Persetujuan</p>
-                <p class="text-amber-800 mt-0.5">Klik tombol <strong>Setujui / Approve Kursus</strong> pada kartu pengajuan di bawah untuk membuka akses Input Data Peserta bagi Kwarran terkait.</p>
+                <p class="text-amber-800 mt-0.5">Tinjau dokumen <strong>Surat Permohonan Kursus (PDF)</strong> lalu klik <strong>Setujui / Approve Kursus</strong> pada kartu pengajuan di bawah untuk membuka akses Input Data Peserta bagi Kwarran terkait.</p>
               </div>
             </div>
             <button type="button" onclick="uiState.kursusOriginFilter = 'kwarran'; renderKursusView(document.getElementById('main-content')); lucide.createIcons();"
@@ -6089,6 +6429,9 @@
         </div>
       `;
     }
+<!-- --------- akhir bagian ketiga belas --------- -->
+
+  /* --------- bagian keempat belas --------- */
     function openKursusModal(id = null) {
       if (guardPelatihWriteAction()) return;
       const k = id ? appData.kursus.find(item => item.id === id) : null;
@@ -6209,6 +6552,12 @@
         sourceKwarran: prev ? (prev.sourceKwarran || '') : '',
         sourceCourseId: prev ? (prev.sourceCourseId || '') : '',
         approvalStatus: prev ? (prev.approvalStatus || KWARRAN_COURSE_STATUS_APPROVED) : KWARRAN_COURSE_STATUS_APPROVED,
+        suratPermohonanName: prev ? (prev.suratPermohonanName || '') : '',
+        suratPermohonanSize: prev ? (prev.suratPermohonanSize || '') : '',
+        suratPermohonanBase64: prev ? (prev.suratPermohonanBase64 || '') : '',
+        suratPermohonanDataUrl: prev ? (prev.suratPermohonanDataUrl || '') : '',
+        suratPermohonanUrl: prev ? (prev.suratPermohonanUrl || '') : '',
+        suratPermohonanDriveId: prev ? (prev.suratPermohonanDriveId || '') : '',
         _adminEditedName: prev && prev.sourceType === 'kwarran' ? true : (prev ? prev._adminEditedName : false)
       };
 
@@ -6394,7 +6743,7 @@
 
       container.innerHTML = `
         <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout mb-6 no-print">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-scout-sand/70">
+          <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-4 border-b border-scout-sand/70">
             <div class="flex items-start gap-3.5">
               <button type="button" onclick="navigateTo('kursus')"
                 class="px-3.5 py-2 rounded-xl bg-scout-cream hover:bg-scout-sand/60 text-scout-dark border border-scout-sand text-xs font-extrabold flex items-center gap-1.5 shrink-0 transition">
@@ -6426,11 +6775,9 @@
             </div>
 
             ${isKwarranOrigin && !isApproved ? `
-              <button type="button" onclick="approveKwarranCourseByAdmin('${course.id}')"
-                class="px-4 py-2.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-extrabold text-xs inline-flex items-center gap-2 shadow-sm shrink-0 transition">
-                <i data-lucide="check-circle-2" class="w-4 h-4 text-scout-gold"></i>
-                <span>Setujui / Approve Kursus</span>
-              </button>
+              <div class="w-full lg:max-w-md shrink-0">
+                ${renderAdminSuratPermohonanApprovalBlockHtml(course, true)}
+              </div>
             ` : ''}
           </div>
 
@@ -6772,7 +7119,9 @@
         </div>
       `;
     }
+/* --------- akhir bagian keempat belas --------- */
 
+    /* --------- bagian kelima belas --------- */
     function saveAdminCourseSuratTugas(e, courseId) {
       e.preventDefault();
       if (guardPelatihWriteAction()) return;
@@ -7623,7 +7972,9 @@
       renderAdminCourseDetailView(document.getElementById('main-content'));
       lucide.createIcons();
     }
+/* --------- akhir bagian kelima belas --------- */
 
+    /* --------- bagian keenam belas --------- */
     function handleOfficialDocPrint(courseId) {
       const docType = uiState.adminPrintDocType || 'pakta';
       const targetId = uiState.adminPrintTargetId;
@@ -8242,7 +8593,9 @@
         </div>
       `;
     }
+/* --------- akhir bagian keenam belas --------- */
 
+    /* --------- bagian ketujuh belas --------- */
     function openPertemuanModal(id = null) {
       if (guardPelatihWriteAction()) return;
       const ptm = id ? appData.pertemuan.find(item => item.id === id) : null;
@@ -8981,7 +9334,9 @@
         </div>
       `;
     }
+/* --------- akhir bagian ketujuh belas --------- */
 
+    /* --------- bagian kedelapan belas --------- */
     function updatePertemuanParticipantTtlPreview() {
       const tempat = document.getElementById('ptm-p-tempat')?.value || '';
       const tgl = document.getElementById('ptm-p-tgl')?.value || '';
@@ -10003,7 +10358,9 @@
         </div>
       `;
     }
+/* --------- akhir bagian kedelapan belas --------- */
 
+    /* --------- bagian kesembilan belas --------- */
     function openDisposisiModal(id) {
       if (!isAdminUser()) {
         showToast('Hanya pengguna dengan role Admin yang dapat menyetujui disposisi surat masuk.', 'error');
@@ -10914,7 +11271,7 @@
       } else if (uiState.laporanType === 'kursus') {
         if (isKwarran) {
           filename = `Laporan_Kursus_Peserta_Kwarran_${scope.kwarranName}.csv`;
-          csvRows.push(['No', 'Kwarran', 'Nama Kursus', 'Status Persetujuan', 'NTA', 'Nama Peserta + Gelar', 'Tempat Tanggal Lahir', 'Golongan', 'Nama Pangkalan', 'Status Pas Foto 4x6', 'Status Kelulusan']);
+          csvRows.push(['No', 'Kwarran', 'Nama Kursus', 'Status Persetujuan', 'Surat Permohonan PDF', 'NTA', 'Nama Peserta + Gelar', 'Tempat Tanggal Lahir', 'Golongan', 'Nama Pangkalan', 'Status Pas Foto 4x6', 'Status Kelulusan']);
           const coursesMap = Object.fromEntries(getScopedKwarranCourses().map(c => [c.id, c]));
           getScopedKwarranParticipants().forEach((pt, idx) => {
             const crs = coursesMap[pt.courseId];
@@ -10924,6 +11281,7 @@
               pt.kwarran,
               `"${crs ? (crs.namaKursus || crs.hari) : '-'}"`,
               `"${apprText}"`,
+              `"${crs && crs.suratPermohonanName ? crs.suratPermohonanName : '-'}"`,
               `"${pt.nta || '-'}"`,
               `"${pt.namaGelar}"`,
               `"${formatTempatTanggalLahir(pt.tempatLahir, pt.tanggalLahir)}"`,
@@ -10935,12 +11293,12 @@
           });
         } else {
           filename = 'Laporan_Kursus_Pusdiklatcab_Kab_Tangerang.csv';
-          csvRows.push(['No', 'Nama Kursus', 'Angkatan', 'Tanggal', 'Lokasi', 'Terdaftar', 'Kuota', 'Status', 'Persetujuan']);
+          csvRows.push(['No', 'Nama Kursus', 'Angkatan', 'Tanggal', 'Lokasi', 'Terdaftar', 'Kuota', 'Status', 'Persetujuan', 'Surat Permohonan PDF']);
           appData.kursus.forEach((k, idx) => {
             const apprText = k.sourceType === 'kwarran'
               ? (isKwarranCourseApproved(k) ? 'Kursus telah disetujui' : 'Menunggu Persetujuan')
               : 'Kursus Cabang';
-            csvRows.push([idx + 1, `"${k.nama}"`, `"${k.angkatan}"`, `"${formatDateRangeIndo(k.tanggal)}"`, `"${k.lokasi}"`, k.terdaftar, k.kuota, k.status, `"${apprText}"`]);
+            csvRows.push([idx + 1, `"${k.nama}"`, `"${k.angkatan}"`, `"${formatDateRangeIndo(k.tanggal)}"`, `"${k.lokasi}"`, k.terdaftar, k.kuota, k.status, `"${apprText}"`, `"${k.suratPermohonanName || '-'}"`]);
           });
         }
       } else if (uiState.laporanType === 'pertemuan') {
@@ -11247,14 +11605,124 @@
         }
       );
     }
+/* --------- akhir bagian kesembilan belas --------- */
 
+    /* --------- bagian kedua puluh --------- */
     // =========================================================================
-    // 14. ATURAN KHUSUS ROLE KWARRAN: MANAJEMEN KURSUS & KUNCI INPUT PESERTA
+    // 14. ATURAN KHUSUS ROLE KWARRAN: UPLOAD PDF SURAT PERMOHONAN & KUNCI PESERTA
     // =========================================================================
+    function formatFileSizeReadable(bytes) {
+      const num = Number(bytes) || 0;
+      if (num >= 1024 * 1024) {
+        return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+      }
+      return `${Math.max(1, Math.round(num / 1024))} KB`;
+    }
+
+    function updateKwarranSuratPermohonanDraftUI() {
+      const box = document.getElementById('kc-pdf-draft-preview');
+      if (!box) return;
+      const draft = uiState.kwarranSuratPermohonanDraft;
+
+      if (draft && draft.name) {
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2.5 p-3 rounded-xl bg-white border border-scout-forest/40 text-xs shadow-2xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-lg bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="font-extrabold text-scout-dark truncate" title="${escapeHtml(draft.name)}">${escapeHtml(draft.name)}</p>
+                <p class="text-[10px] text-scout-forest font-semibold">
+                  Format PDF Valid • ${escapeHtml(draft.sizeLabel || '')} (Siap dikirim ke Pusdiklatcab)
+                </p>
+              </div>
+            </div>
+            <button type="button" onclick="clearKwarranSuratPermohonanDraft()"
+              class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold shrink-0 transition"
+              title="Hapus pilihan file PDF">
+              Ganti / Hapus
+            </button>
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <p class="text-[11px] text-scout-brown font-medium">
+            Wajib memilih berkas <strong>.pdf</strong> resmi surat permohonan penyelenggaraan kursus (maks. 2,5 MB).
+          </p>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function clearKwarranSuratPermohonanDraft() {
+      uiState.kwarranSuratPermohonanDraft = null;
+      const fileInput = document.getElementById('kc-surat-permohonan-pdf');
+      if (fileInput) fileInput.value = '';
+      updateKwarranSuratPermohonanDraftUI();
+    }
+
+    function handleKwarranSuratPermohonanPdfUpload(event) {
+      const file = event && event.target && event.target.files ? event.target.files[0] : null;
+      if (!file) {
+        uiState.kwarranSuratPermohonanDraft = null;
+        updateKwarranSuratPermohonanDraftUI();
+        return;
+      }
+
+      const fileNameLower = String(file.name || '').toLowerCase();
+      const isPdfType = file.type === 'application/pdf' || fileNameLower.endsWith('.pdf');
+      if (!isPdfType) {
+        uiState.kwarranSuratPermohonanDraft = null;
+        event.target.value = '';
+        updateKwarranSuratPermohonanDraftUI();
+        showToast('Format berkas tidak valid! Surat Permohonan wajib berformat PDF (.pdf).', 'error');
+        return;
+      }
+
+      if (file.size > MAX_SURAT_PERMOHONAN_PDF_BYTES) {
+        uiState.kwarranSuratPermohonanDraft = null;
+        event.target.value = '';
+        updateKwarranSuratPermohonanDraftUI();
+        showToast('Ukuran file PDF melebihi batas maksimal 2,5 MB agar aman dikirim ke Google Apps Script.', 'error');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const resultStr = String(ev.target.result || '');
+        const commaIdx = resultStr.indexOf(',');
+        const base64Raw = commaIdx !== -1 ? resultStr.slice(commaIdx + 1) : '';
+        const dataUrlFormatted = resultStr.startsWith('data:application/pdf')
+          ? resultStr
+          : `data:application/pdf;base64,${base64Raw}`;
+        const sizeReadable = formatFileSizeReadable(file.size);
+
+        uiState.kwarranSuratPermohonanDraft = {
+          name: file.name,
+          sizeBytes: file.size,
+          sizeLabel: sizeReadable,
+          mimeType: 'application/pdf',
+          base64: base64Raw,
+          dataUrl: dataUrlFormatted
+        };
+        updateKwarranSuratPermohonanDraftUI();
+        showToast(`Surat Permohonan "${file.name}" (${sizeReadable}) siap disimpan.`, 'info');
+      };
+      reader.onerror = function () {
+        uiState.kwarranSuratPermohonanDraft = null;
+        event.target.value = '';
+        updateKwarranSuratPermohonanDraftUI();
+        showToast('Gagal membaca file PDF. Silakan coba pilih ulang berkas.', 'error');
+      };
+      reader.readAsDataURL(file);
+    }
+
     function renderKwarranDaftarKursusView(container) {
       const scope = getActiveKwarranScope();
       const myKwarran = scope.kwarranName;
       const myCourses = getScopedKwarranCourses();
+      const draftPdf = uiState.kwarranSuratPermohonanDraft;
 
       container.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -11306,9 +11774,27 @@
                   class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-scout-cream/30 text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none"></textarea>
               </div>
 
+              <div class="p-4 rounded-2xl bg-scout-cream/70 border border-dashed border-scout-khaki space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <label for="kc-surat-permohonan-pdf" class="block text-xs font-extrabold uppercase tracking-wider text-scout-dark">
+                      Upload Surat Permohonan (PDF) <span class="text-red-600">*</span>
+                    </label>
+                    <p class="text-[11px] text-gray-500 mt-0.5">Hanya file <strong>.pdf</strong> (maksimal 2,5 MB) untuk dikirim ke Google Apps Script / Pusdiklatcab.</p>
+                  </div>
+                  <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-scout-dark hover:bg-scout-brown text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0 transition">
+                    <i data-lucide="file-up" class="w-3.5 h-3.5 text-scout-gold"></i>
+                    <span>Pilih File PDF</span>
+                    <input type="file" id="kc-surat-permohonan-pdf" accept=".pdf,application/pdf" required
+                      onchange="handleKwarranSuratPermohonanPdfUpload(event)" class="hidden" />
+                  </label>
+                </div>
+                <div id="kc-pdf-draft-preview"></div>
+              </div>
+
               <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2">
                 <i data-lucide="info" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
-                <span>Setelah Anda klik <strong>Simpan Kursus</strong>, jadwal otomatis masuk ke daftar Pusdiklatcab dengan status <strong>Menunggu Persetujuan</strong>. Fitur <strong>Input Data Peserta</strong> akan aktif setelah disetujui Admin Pusdiklatcab.</span>
+                <span>Setelah Anda klik <strong>Simpan Kursus</strong>, jadwal beserta Surat Permohonan (PDF) otomatis masuk ke Pusdiklatcab dengan status <strong>Menunggu Persetujuan</strong>. Fitur <strong>Input Data Peserta</strong> akan aktif setelah disetujui Admin Pusdiklatcab.</span>
               </div>
 
               <button type="submit"
@@ -11335,6 +11821,7 @@
               const pesertaCount = pesertaList.length;
               const lulusCount = pesertaList.filter(p => p.statusKelulusan === 'Lulus').length;
               const isApproved = isKwarranCourseApproved(course);
+              const hasPdf = Boolean(resolveSuratPermohonanSourceUrl(course));
               return `
                 <div class="bg-white rounded-2xl p-5 border ${isApproved ? 'border-scout-sand' : 'border-amber-300'} shadow-scout hover:border-scout-khaki transition">
                   <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -11369,6 +11856,19 @@
                           <i data-lucide="map-pin" class="w-4 h-4 text-scout-brown shrink-0 mt-0.5"></i>
                           <span><strong>Lokasi:</strong> ${escapeHtml(course.lokasi)}</span>
                         </div>
+                        ${hasPdf ? `
+                          <div class="sm:col-span-2 flex flex-wrap items-center gap-2 pt-1">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-50 text-red-800 border border-red-200 text-[11px] font-bold">
+                              <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                              <span>PDF: ${escapeHtml(buildSuratPermohonanFileName(course))}</span>
+                            </span>
+                            <button type="button" onclick="viewSuratPermohonanPdf('${course.id}')"
+                              class="px-2.5 py-1 rounded-lg bg-scout-cream hover:bg-scout-sand/70 text-scout-dark border border-scout-sand text-[11px] font-bold inline-flex items-center gap-1">
+                              <i data-lucide="eye" class="w-3 h-3"></i>
+                              <span>Lihat Surat</span>
+                            </button>
+                          </div>
+                        ` : ''}
                       </div>
                     </div>
 
@@ -11397,9 +11897,15 @@
           </div>
         </div>
       `;
+
+      if (draftPdf) {
+        updateKwarranSuratPermohonanDraftUI();
+      } else {
+        updateKwarranSuratPermohonanDraftUI();
+      }
     }
 
-    function saveKwarranCourse(e) {
+    async function saveKwarranCourse(e) {
       e.preventDefault();
       const scope = getActiveKwarranScope();
       const myKwarran = scope.kwarranName;
@@ -11407,33 +11913,133 @@
       const hari = document.getElementById('kc-hari').value.trim();
       const tanggal = document.getElementById('kc-tanggal').value.trim();
       const lokasi = document.getElementById('kc-lokasi').value.trim();
+      const fileInput = document.getElementById('kc-surat-permohonan-pdf');
+
+      let draftPdf = uiState.kwarranSuratPermohonanDraft;
+      if (!draftPdf && fileInput && fileInput.files && fileInput.files[0]) {
+        const f = fileInput.files[0];
+        const isPdf = f.type === 'application/pdf' || String(f.name || '').toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+          showToast('Surat Permohonan wajib berformat PDF (.pdf).', 'error');
+          return;
+        }
+        if (f.size > MAX_SURAT_PERMOHONAN_PDF_BYTES) {
+          showToast('Ukuran file PDF maksimal 2,5 MB.', 'error');
+          return;
+        }
+        const readDataUrl = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result || ''));
+          r.onerror = () => reject(new Error('Gagal membaca file PDF'));
+          r.readAsDataURL(f);
+        });
+        const commaIdx = readDataUrl.indexOf(',');
+        const b64 = commaIdx !== -1 ? readDataUrl.slice(commaIdx + 1) : '';
+        draftPdf = {
+          name: f.name,
+          sizeBytes: f.size,
+          sizeLabel: formatFileSizeReadable(f.size),
+          mimeType: 'application/pdf',
+          base64: b64,
+          dataUrl: readDataUrl.startsWith('data:application/pdf') ? readDataUrl : `data:application/pdf;base64,${b64}`
+        };
+      }
+
+      if (!draftPdf || !draftPdf.name || (!draftPdf.base64 && !draftPdf.dataUrl)) {
+        showToast('Silakan unggah file Surat Permohonan berformat PDF (.pdf) terlebih dahulu.', 'error');
+        if (fileInput) fileInput.focus();
+        return;
+      }
+
+      const courseId = generateId('kc');
+      const resolvedCourseName = namaInput || `Kursus Kepramukaan Kwarran ${myKwarran} (${hari})`;
 
       const newCourse = {
-        id: generateId('kc'),
+        id: courseId,
         kwarran: myKwarran,
         kwarran_id: scope.kwarran_id,
-        namaKursus: namaInput || `Kursus Kepramukaan Kwarran ${myKwarran} (${hari})`,
+        namaKursus: resolvedCourseName,
         hari,
         tanggal,
         lokasi,
         createdAt: getTodayIsoDate(),
         approvalStatus: KWARRAN_COURSE_STATUS_PENDING,
         approvedAt: '',
-        approvedBy: ''
+        approvedBy: '',
+        suratPermohonanName: draftPdf.name,
+        suratPermohonanSize: draftPdf.sizeLabel || '',
+        suratPermohonanBase64: draftPdf.base64 || '',
+        suratPermohonanDataUrl: draftPdf.dataUrl || '',
+        suratPermohonanUrl: '',
+        suratPermohonanDriveId: ''
       };
 
       appData.kwarranCourses.unshift(newCourse);
       saveAppData();
-      pushRecordToGoogleSheet('kwarranCourses', 'upsert', newCourse);
+
       const syncedAdmin = appData.kursus.find(k => k.sourceCourseId === newCourse.id);
       if (syncedAdmin) {
-        pushRecordToGoogleSheet('kursus', 'upsert', syncedAdmin);
+        syncedAdmin.suratPermohonanName = newCourse.suratPermohonanName;
+        syncedAdmin.suratPermohonanSize = newCourse.suratPermohonanSize;
+        syncedAdmin.suratPermohonanBase64 = newCourse.suratPermohonanBase64;
+        syncedAdmin.suratPermohonanDataUrl = newCourse.suratPermohonanDataUrl;
       }
 
+      // Kirim ke Google Apps Script (sertakan payload PDF Base64 agar bisa diarsipkan ke Google Drive / Sheet oleh GAS)
+      const gasPayload = {
+        ...newCourse,
+        suratPermohonanPdf: {
+          fileName: draftPdf.name,
+          mimeType: 'application/pdf',
+          sizeBytes: draftPdf.sizeBytes || 0,
+          base64: draftPdf.base64 || '',
+          dataUrl: draftPdf.dataUrl || ''
+        }
+      };
+
+      const endpointUrl = getActiveGasEndpointUrl();
+      if (endpointUrl) {
+        setGlobalSyncLoading(true, 'Mengirim pengajuan kursus & Surat Permohonan (PDF)...');
+        try {
+          const resp = await fetch(endpointUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              entity: 'kwarranCourses',
+              action: 'upsert',
+              data: gasPayload,
+              linkedCourseId: syncedAdmin ? syncedAdmin.id : `krs_sync_${newCourse.id}`
+            })
+          });
+          const resJson = await resp.json();
+          if (resJson && resJson.status === 'success') {
+            const driveUrl = resJson.suratPermohonanUrl || (resJson.data && resJson.data.suratPermohonanUrl) || '';
+            const driveId = resJson.suratPermohonanDriveId || (resJson.data && resJson.data.suratPermohonanDriveId) || '';
+            if (driveUrl || driveId) {
+              newCourse.suratPermohonanUrl = driveUrl;
+              newCourse.suratPermohonanDriveId = driveId;
+              if (syncedAdmin) {
+                syncedAdmin.suratPermohonanUrl = driveUrl;
+                syncedAdmin.suratPermohonanDriveId = driveId;
+              }
+              saveAppData();
+            }
+          } else if (resJson && resJson.status === 'error') {
+            showToast('Peringatan server: ' + resJson.message, 'error');
+          }
+        } catch (err) {
+          console.warn('Gagal mengirim Surat Permohonan PDF ke Google Apps Script:', err);
+          showToast('Kursus & PDF tersimpan di perangkat ini, namun gagal terhubung ke server GAS.', 'error');
+        } finally {
+          setGlobalSyncLoading(false);
+        }
+      }
+
+      uiState.kwarranSuratPermohonanDraft = null;
       uiState.kwarranSelectedCourseId = newCourse.id;
       uiState.kwarranEditingParticipantId = null;
       uiState.kwarranParticipantDraftPhoto = '';
-      showToast('Kursus berhasil disimpan & masuk ke jadwal Pusdiklatcab! Status: Menunggu Persetujuan Pusdiklatcab.', 'success');
+      showToast('Kursus & Surat Permohonan (PDF) berhasil disimpan! Status: Menunggu Persetujuan.', 'success');
       navigateTo('kwarran-input-peserta');
     }
 
@@ -12634,3 +13240,4 @@
   </script>
 </body>
 </html>
+<!-- --------- akhir bagian kedua puluh --------- -->
