@@ -116,7 +116,7 @@
   </style>
 </head>
 
-  <body class="antialiased selection:bg-scout-khaki selection:text-scout-dark">
+<body class="antialiased selection:bg-scout-khaki selection:text-scout-dark">
 
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none no-print"></div>
@@ -290,7 +290,7 @@
     </div>
   </section>
 
-    <!-- ===================================================================== -->
+  <!-- ===================================================================== -->
   <!-- SHELL APLIKASI UTAMA (TAMPIL SETELAH LOGIN)                           -->
   <!-- ===================================================================== -->
   <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
@@ -524,6 +524,23 @@
     const JENJANG_RANK = { 'Belum Kursus': 0, 'KMD': 1, 'KML': 2, 'KPD': 3, 'KPL': 4 };
     const GOLONGAN_OPTIONS = ['Siaga', 'Penggalang', 'Penegak', 'Pandega'];
     const KUALIFIKASI_OPTIONS = ['Sangat Memuaskan', 'Memuaskan', 'Baik', 'Cukup'];
+
+    // Konstanta Status Persetujuan Kursus Kwarran oleh Admin Pusdiklatcab
+    const KWARRAN_COURSE_STATUS_PENDING = 'Menunggu Persetujuan';
+    const KWARRAN_COURSE_STATUS_APPROVED = 'Disetujui';
+
+    function normalizeKwarranCourseApprovalStatus(rawStatus) {
+      const val = String(rawStatus || '').trim().toLowerCase();
+      if (val === 'disetujui' || val === 'approved' || val === 'kursus telah disetujui') {
+        return KWARRAN_COURSE_STATUS_APPROVED;
+      }
+      return KWARRAN_COURSE_STATUS_PENDING;
+    }
+
+    function isKwarranCourseApproved(courseObj) {
+      if (!courseObj) return false;
+      return normalizeKwarranCourseApprovalStatus(courseObj.approvalStatus) === KWARRAN_COURSE_STATUS_APPROVED;
+    }
 
     // Konstanta Disposisi Surat Masuk
     const TUJUAN_DISPOSISI_OPTIONS = [
@@ -1033,7 +1050,8 @@
             panitia: 'Kak Rina Wulandari, S.Pd.',
             sourceType: 'cabang',
             sourceKwarran: '',
-            sourceCourseId: ''
+            sourceCourseId: '',
+            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED
           },
           {
             id: 'krs_2',
@@ -1050,7 +1068,8 @@
             panitia: 'Kak Rina Wulandari, S.Pd.',
             sourceType: 'cabang',
             sourceKwarran: '',
-            sourceCourseId: ''
+            sourceCourseId: '',
+            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED
           },
           {
             id: 'krs_3',
@@ -1067,7 +1086,8 @@
             panitia: 'Kak Rina Wulandari, S.Pd.',
             sourceType: 'cabang',
             sourceKwarran: '',
-            sourceCourseId: ''
+            sourceCourseId: '',
+            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED
           }
         ],
         courseDetails: {},
@@ -1109,7 +1129,10 @@
             hari: 'Jumat - Minggu',
             tanggal: '2026-12-11 s.d. 2026-12-13',
             lokasi: 'SDN Tigaraksa 01 & Bumi Perkemahan Mini Tigaraksa',
-            createdAt: '2026-11-18'
+            createdAt: '2026-11-18',
+            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED,
+            approvedAt: '19 November 2026, 10:00 WIB',
+            approvedBy: 'Admin Utama'
           },
           {
             id: 'kc_curug_1',
@@ -1119,7 +1142,10 @@
             hari: 'Sabtu - Minggu',
             tanggal: '2026-12-19 s.d. 2026-12-20',
             lokasi: 'Bumi Perkemahan Kitri Bakti, Curug',
-            createdAt: '2026-11-20'
+            createdAt: '2026-11-20',
+            approvalStatus: KWARRAN_COURSE_STATUS_PENDING,
+            approvedAt: '',
+            approvedBy: ''
           }
         ],
         kwarranParticipants: [
@@ -1328,10 +1354,16 @@
 
       data.kwarranCourses = data.kwarranCourses.map(c => {
         const kw = normalizeKwarranName(c.kwarran);
+        const linkedAdmin = data.kursus.find(k => k.sourceCourseId === c.id || k.id === `krs_sync_${c.id}`);
+        const rawApproval = c.approvalStatus || (linkedAdmin ? linkedAdmin.approvalStatus : '');
+        const normalizedApproval = normalizeKwarranCourseApprovalStatus(rawApproval);
         return {
           ...c,
           kwarran: kw,
-          kwarran_id: c.kwarran_id || buildKwarranMetadata(kw).kwarran_id
+          kwarran_id: c.kwarran_id || buildKwarranMetadata(kw).kwarran_id,
+          approvalStatus: normalizedApproval,
+          approvedAt: c.approvedAt || (linkedAdmin ? linkedAdmin.approvedAt || '' : ''),
+          approvedBy: c.approvedBy || (linkedAdmin ? linkedAdmin.approvedBy || '' : '')
         };
       });
 
@@ -1354,14 +1386,24 @@
         };
       });
 
-      data.kursus = data.kursus.map(k => ({
-        ...k,
-        jenjang: k.jenjang || inferJenjangFromName(k.nama),
-        hari: k.hari || 'Sesuai Jadwal',
-        sourceType: k.sourceType || (k.sourceCourseId ? 'kwarran' : 'cabang'),
-        sourceKwarran: k.sourceKwarran || '',
-        sourceCourseId: k.sourceCourseId || ''
-      }));
+      data.kursus = data.kursus.map(k => {
+        const isKwSrc = (k.sourceType === 'kwarran') || Boolean(k.sourceCourseId);
+        const parentKc = isKwSrc ? data.kwarranCourses.find(kc => kc.id === k.sourceCourseId) : null;
+        const resolvedApproval = isKwSrc
+          ? normalizeKwarranCourseApprovalStatus(k.approvalStatus || (parentKc ? parentKc.approvalStatus : KWARRAN_COURSE_STATUS_PENDING))
+          : KWARRAN_COURSE_STATUS_APPROVED;
+        return {
+          ...k,
+          jenjang: k.jenjang || inferJenjangFromName(k.nama),
+          hari: k.hari || 'Sesuai Jadwal',
+          sourceType: isKwSrc ? 'kwarran' : 'cabang',
+          sourceKwarran: k.sourceKwarran || '',
+          sourceCourseId: k.sourceCourseId || '',
+          approvalStatus: resolvedApproval,
+          approvedAt: k.approvedAt || (parentKc ? parentKc.approvedAt || '' : ''),
+          approvedBy: k.approvedBy || (parentKc ? parentKc.approvedBy || '' : '')
+        };
+      });
 
       data.pertemuan = data.pertemuan.map(ptm => ({
         ...ptm,
@@ -1399,6 +1441,17 @@
         );
 
         const defaultName = kc.namaKursus || `Kursus Kepramukaan Kwarran ${kc.kwarran}`;
+        const existingPrev = existingIdx !== -1 ? targetData.kursus[existingIdx] : null;
+        const resolvedApproval = normalizeKwarranCourseApprovalStatus(
+          kc.approvalStatus || (existingPrev ? existingPrev.approvalStatus : KWARRAN_COURSE_STATUS_PENDING)
+        );
+        const resolvedApprovedAt = kc.approvedAt || (existingPrev ? existingPrev.approvedAt || '' : '');
+        const resolvedApprovedBy = kc.approvedBy || (existingPrev ? existingPrev.approvedBy || '' : '');
+
+        kc.approvalStatus = resolvedApproval;
+        kc.approvedAt = resolvedApprovedAt;
+        kc.approvedBy = resolvedApprovedBy;
+
         if (existingIdx !== -1) {
           const prev = targetData.kursus[existingIdx];
           targetData.kursus[existingIdx] = {
@@ -1412,7 +1465,10 @@
             kuota: Math.max(prev.kuota || 40, participantCount),
             sourceType: 'kwarran',
             sourceKwarran: kc.kwarran,
-            sourceCourseId: kc.id
+            sourceCourseId: kc.id,
+            approvalStatus: resolvedApproval,
+            approvedAt: resolvedApprovedAt,
+            approvedBy: resolvedApprovedBy
           };
         } else {
           targetData.kursus.unshift({
@@ -1430,7 +1486,10 @@
             panitia: `Panitia Pelaksana Kwarran ${kc.kwarran}`,
             sourceType: 'kwarran',
             sourceKwarran: kc.kwarran,
-            sourceCourseId: kc.id
+            sourceCourseId: kc.id,
+            approvalStatus: resolvedApproval,
+            approvedAt: resolvedApprovedAt,
+            approvedBy: resolvedApprovedBy
           });
         }
       });
@@ -2324,7 +2383,7 @@
     }
 
     // =========================================================================
-    // 5. NAVIGASI SIDEBAR DINAMIS BERDASARKAN ROLE (DASHBOARD UTAMA SETELAH LOGIN)
+    // 5. NAVIGASI SIDEBAR DINAMIS BERDASARKAN ROLE (TANPA SUB-MENU TAMBAH KURSUS)
     // =========================================================================
     function getMenuConfigForRole(role) {
       if (role === 'Kwarran') {
@@ -2336,7 +2395,7 @@
             label: 'Manajemen Kursus',
             icon: 'graduation-cap',
             children: [
-              { id: 'kwarran-daftar-kursus', label: 'Daftar Kursus', icon: 'calendar-plus' },
+              { id: 'kwarran-daftar-kursus', label: 'Daftar Kursus', icon: 'calendar-check' },
               { id: 'kwarran-input-peserta', label: 'Input Data Peserta', icon: 'user-plus' }
             ]
           },
@@ -2492,7 +2551,7 @@
           title: readOnly ? 'Jadwal Kursus & Penugasan Pelatih' : 'Manajemen Kursus & Pelatihan',
           subtitle: readOnly
             ? 'Daftar penugasan Surat Tugas Anda, unduh surat tugas resmi, dan jadwal kursus kepramukaan'
-            : 'Jadwal kegiatan KMD, KML, KPD, KPL Cabang maupun Usulan Kwartir Ranting'
+            : 'Jadwal kegiatan KMD, KML, KPD, KPL Cabang maupun Usulan Kwartir Ranting beserta persetujuan Admin'
         },
         'kursus-detail': {
           title: 'Detail Manajemen Kursus',
@@ -2523,8 +2582,8 @@
           subtitle: 'Pengaturan hak akses dan kredensial pengguna sistem'
         },
         'kwarran-daftar-kursus': {
-          title: 'Manajemen Kursus — Daftar Kursus',
-          subtitle: `Pendaftaran & daftar penyelenggaraan kursus oleh Kwarran ${scope.kwarranName}`
+          title: 'Manajemen Kursus — Daftar Penyelenggaraan Kursus',
+          subtitle: `Daftar & pendaftaran penyelenggaraan kursus oleh Kwarran ${scope.kwarranName}`
         },
         'kwarran-input-peserta': {
           title: 'Manajemen Kursus — Input Data Peserta',
@@ -3220,7 +3279,7 @@
     // =========================================================================
     // 6. UTILITAS UI, BRANDING LOGO, FOTO PEMBINA / PESERTA 4x6, TOAST, & MODAL
     // =========================================================================
-   function getLogoHtml() {
+    function getLogoHtml() {
       const logoSrc = (appData.profile && String(appData.profile.logoUrl || '').trim())
         ? appData.profile.logoUrl.trim()
         : './logo-pusdiklatcab.png';
@@ -3952,12 +4011,13 @@
             const cnt = appData.kwarranParticipants.filter(
               p => p.courseId === kc.id && isSameKwarran(p.kwarran, myKwarran)
             ).length;
+            const isApproved = isKwarranCourseApproved(kc);
             return {
               nama: kc.namaKursus || `Kursus Kwarran ${kc.kwarran}`,
               lokasi: kc.lokasi,
               tanggal: `${kc.hari}, ${formatDateRangeIndo(kc.tanggal)}`,
               pesertaLabel: `${cnt} Peserta`,
-              status: 'Aktif Kwarran'
+              status: isApproved ? 'Kursus telah disetujui' : 'Menunggu Persetujuan Pusdiklatcab'
             };
           })
         : appData.kursus.slice(0, 5).map(k => ({
@@ -3967,7 +4027,8 @@
             pesertaLabel: `${k.terdaftar}/${k.kuota}`,
             status: k.status,
             sourceType: k.sourceType,
-            sourceKwarran: k.sourceKwarran
+            sourceKwarran: k.sourceKwarran,
+            approvalStatus: k.approvalStatus
           }));
 
       container.innerHTML = `
@@ -3983,7 +4044,7 @@
             </h3>
             <p class="text-xs sm:text-sm text-scout-sand/90 mt-1.5 max-w-2xl leading-relaxed">
               ${isKwarran
-                ? `Panel kendali <strong>Kwartir Ranting ${escapeHtml(myKwarran)}</strong>. Kelola penyelenggaraan kursus tingkat ranting, data potensi pembina, dan input data peserta secara terisolasi.`
+                ? `Panel kendali <strong>Kwartir Ranting ${escapeHtml(myKwarran)}</strong>. Kelola penyelenggaraan kursus tingkat ranting, data potensi pembina, dan input data peserta setelah mendapat persetujuan Pusdiklatcab.`
                 : (readOnly
                   ? `Akses Korps Pelatih Pusdiklatcab Tangerang: Anda memiliki <strong>${pelatihTugasList.length} Surat Tugas</strong> aktif, dapat mengunduh dokumen Surat Tugas resmi, serta memantau statistik potensi pembina.`
                   : 'Sistem informasi terpadu pengelolaan data potensi pembina, jadwal kursus pendidikan & pelatihan, pertemuan & pengembangan kapasitas, serta administrasi Pusdiklatcab Tangerang.')}
@@ -3994,8 +4055,8 @@
             ${isKwarran ? `
               <button type="button" onclick="navigateTo('kwarran-daftar-kursus')"
                 class="px-4 py-2.5 rounded-xl bg-scout-gold hover:bg-amber-400 text-scout-dark font-extrabold text-xs flex items-center gap-2 shadow-sm transition">
-                <i data-lucide="calendar-plus" class="w-4 h-4"></i>
-                <span>Buat Kursus Baru</span>
+                <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                <span>Daftar Penyelenggaraan Kursus</span>
               </button>
               <button type="button" onclick="navigateTo('kwarran-input-peserta')"
                 class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 font-bold text-xs flex items-center gap-2 transition">
@@ -4255,7 +4316,12 @@
                   ${dashboardScheduleRows.map(k => `
                     <tr class="hover:bg-scout-cream/40">
                       <td class="py-3 px-3">
-                        ${k.sourceType === 'kwarran' ? `<span class="inline-block px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-bold mb-1">Usulan Kwarran ${escapeHtml(k.sourceKwarran)}</span>` : ''}
+                        ${k.sourceType === 'kwarran' ? `
+                          <div class="flex flex-wrap items-center gap-1 mb-1">
+                            <span class="inline-block px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-bold">Usulan Kwarran ${escapeHtml(k.sourceKwarran)}</span>
+                            ${renderStatusBadge(isKwarranCourseApproved(k) ? 'Kursus telah disetujui' : 'Menunggu Persetujuan')}
+                          </div>
+                        ` : ''}
                         <p class="font-bold text-scout-dark">${escapeHtml(k.nama)}</p>
                         <p class="text-[11px] text-gray-500">${escapeHtml(k.lokasi)}</p>
                       </td>
@@ -4291,7 +4357,7 @@
                 </button>
               ` : `
                 <button type="button" onclick="navigateTo('kursus')" class="text-xs font-bold text-scout-forest hover:underline">
-                  ${readOnly ? 'Lihat Kursus' : 'Kelola Detail'} &rarr;
+                  ${readOnly ? 'Lihat Kursus' : 'Kelola & Approve'} &rarr;
                 </button>
               `}
             </div>
@@ -4300,12 +4366,16 @@
                 const countPeserta = appData.kwarranParticipants.filter(
                   p => p.courseId === kc.id && isSameKwarran(p.kwarran, kc.kwarran)
                 ).length;
+                const isApproved = isKwarranCourseApproved(kc);
                 return `
                   <div class="p-3.5 rounded-xl bg-scout-cream/60 border border-scout-sand/80 flex items-start justify-between gap-3">
                     <div>
-                      <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-scout-dark text-scout-gold mb-1">
-                        Kwarran ${escapeHtml(kc.kwarran)}
-                      </span>
+                      <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-scout-dark text-scout-gold">
+                          Kwarran ${escapeHtml(kc.kwarran)}
+                        </span>
+                        ${renderStatusBadge(isApproved ? 'Kursus telah disetujui' : 'Menunggu Persetujuan Pusdiklatcab')}
+                      </div>
                       <p class="text-xs font-bold text-scout-dark">${escapeHtml(kc.namaKursus || 'Kursus Kepramukaan Kwarran')}</p>
                       <p class="text-[11px] text-gray-600 mt-0.5">
                         ${escapeHtml(kc.hari)} • ${escapeHtml(formatDateRangeIndo(kc.tanggal))}
@@ -4610,7 +4680,7 @@
       reader.readAsDataURL(file);
     }
 
-   function resetProfileLogo() {
+    function resetProfileLogo() {
       if (guardPelatihWriteAction()) return;
       appData.profile.logoUrl = './logo-pusdiklatcab.png';
       saveAppData();
@@ -5692,8 +5762,56 @@
     }
 
     // =========================================================================
-    // 10. VIEW: KURSUS (LIVE SEARCH PARTIAL RENDER + ADMIN, PELATIH, PANITIA)
+    // 10. VIEW: KURSUS (ADMIN APPROVE KURSUS KWARRAN + LIVE SEARCH + DETAIL)
     // =========================================================================
+    function approveKwarranCourseByAdmin(adminCourseId) {
+      if (!isAdminUser()) {
+        showToast('Akses ditolak: Hanya Admin Pusdiklatcab yang dapat menyetujui kursus Kwarran.', 'error');
+        return;
+      }
+      const courseIdx = appData.kursus.findIndex(c => c.id === adminCourseId);
+      if (courseIdx === -1) return;
+
+      const targetCourse = appData.kursus[courseIdx];
+      const approvedTimestamp = formatDateTimeIndoNow();
+      const approverName = currentUser ? currentUser.nama : 'Admin Pusdiklatcab';
+
+      appData.kursus[courseIdx] = {
+        ...targetCourse,
+        approvalStatus: KWARRAN_COURSE_STATUS_APPROVED,
+        approvedAt: approvedTimestamp,
+        approvedBy: approverName
+      };
+
+      let updatedKwCourse = null;
+      if (targetCourse.sourceCourseId) {
+        const kwIdx = appData.kwarranCourses.findIndex(kc => kc.id === targetCourse.sourceCourseId);
+        if (kwIdx !== -1) {
+          appData.kwarranCourses[kwIdx] = {
+            ...appData.kwarranCourses[kwIdx],
+            approvalStatus: KWARRAN_COURSE_STATUS_APPROVED,
+            approvedAt: approvedTimestamp,
+            approvedBy: approverName
+          };
+          updatedKwCourse = appData.kwarranCourses[kwIdx];
+        }
+      }
+
+      saveAppData();
+      pushRecordToGoogleSheet('kursus', 'upsert', appData.kursus[courseIdx]);
+      if (updatedKwCourse) {
+        pushRecordToGoogleSheet('kwarranCourses', 'upsert', updatedKwCourse);
+      }
+
+      if (activeRoute === 'kursus-detail') {
+        renderAdminCourseDetailView(document.getElementById('main-content'));
+      } else {
+        updateKursusCardsOnly();
+      }
+      lucide.createIcons();
+      showToast(`Kursus "${targetCourse.nama}" telah disetujui! Input Data Peserta untuk Kwarran ${targetCourse.sourceKwarran} kini aktif.`, 'success');
+    }
+
     function getFilteredKursusList() {
       return appData.kursus.filter(k => {
         if (uiState.kursusStatus !== 'ALL' && k.status !== uiState.kursusStatus) return false;
@@ -5710,7 +5828,8 @@
             formatDateRangeIndo(k.tanggal),
             k.pelatih,
             k.panitia,
-            k.sourceKwarran
+            k.sourceKwarran,
+            k.approvalStatus
           ]);
         }
         return true;
@@ -5721,13 +5840,14 @@
       return list.map(k => {
         const pct = Math.min(100, Math.round((k.terdaftar / Math.max(1, k.kuota)) * 100));
         const isKwarranOrigin = k.sourceType === 'kwarran';
+        const isApproved = !isKwarranOrigin || isKwarranCourseApproved(k);
         const myAssignedSurat = readOnly
           ? pelatihTugasList.find(sk => sk.kursusId === k.id)
           : null;
 
         return `
           <div onclick="${isAdmin ? `openAdminCourseDetail('${k.id}')` : ''}"
-            class="bg-white rounded-2xl p-5 border ${myAssignedSurat ? 'border-scout-forest ring-2 ring-scout-forest/15' : (isKwarranOrigin ? 'border-teal-300/90' : 'border-scout-sand')} shadow-scout flex flex-col justify-between ${isAdmin ? 'cursor-pointer hover:border-scout-forest hover:shadow-lg transition' : ''}">
+            class="bg-white rounded-2xl p-5 border ${myAssignedSurat ? 'border-scout-forest ring-2 ring-scout-forest/15' : (isKwarranOrigin ? (isApproved ? 'border-teal-300/90' : 'border-amber-400 ring-1 ring-amber-200') : 'border-scout-sand')} shadow-scout flex flex-col justify-between ${isAdmin ? 'cursor-pointer hover:border-scout-forest hover:shadow-lg transition' : ''}">
             <div>
               <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -5736,6 +5856,7 @@
                       <i data-lucide="git-merge" class="w-3 h-3 text-scout-gold"></i>
                       <span>Usulan Kwarran ${escapeHtml(k.sourceKwarran)}</span>
                     </span>
+                    ${renderStatusBadge(isApproved ? 'Kursus telah disetujui' : 'Menunggu Persetujuan')}
                   ` : `
                     <span class="px-2.5 py-1 rounded-lg bg-scout-dark text-scout-gold text-[11px] font-bold">
                       Pusdiklatcab Cabang
@@ -5748,6 +5869,32 @@
                 ${renderStatusBadge(k.status)}
               </div>
               <h4 class="text-base font-extrabold text-scout-dark leading-snug">${escapeHtml(k.nama)}</h4>
+
+              ${isKwarranOrigin && !isApproved ? `
+                <div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" onclick="event.stopPropagation()">
+                  <div class="flex items-start gap-2">
+                    <i data-lucide="clock" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
+                    <div>
+                      <p class="font-extrabold text-amber-950">Menunggu Persetujuan Pusdiklatcab</p>
+                      <p class="text-[11px] text-amber-800 mt-0.5">Input Data Peserta pada akun Kwarran ${escapeHtml(k.sourceKwarran)} terkunci hingga disetujui Admin.</p>
+                    </div>
+                  </div>
+                  ${isAdmin ? `
+                    <button type="button" onclick="approveKwarranCourseByAdmin('${k.id}')"
+                      class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-extrabold text-[11px] inline-flex items-center gap-1.5 shadow-sm shrink-0 transition">
+                      <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-scout-gold"></i>
+                      <span>Setujui / Approve Kursus</span>
+                    </button>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              ${isKwarranOrigin && isApproved && k.approvedAt ? `
+                <div class="mt-2.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 flex items-center gap-1.5">
+                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-scout-forest shrink-0"></i>
+                  <span><strong>Kursus telah disetujui</strong>${k.approvedBy ? ` oleh ${escapeHtml(k.approvedBy)}` : ''} (${escapeHtml(k.approvedAt)})</span>
+                </div>
+              ` : ''}
 
               ${myAssignedSurat ? `
                 <div class="mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -5799,13 +5946,22 @@
 
               ${!readOnly ? `
                 <div class="flex flex-wrap items-center justify-between gap-2" onclick="event.stopPropagation()">
-                  ${isAdmin ? `
-                    <button type="button" onclick="openAdminCourseDetail('${k.id}')"
-                      class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition">
-                      <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-scout-gold"></i>
-                      <span>Kelola Detail & Kelulusan</span>
-                    </button>
-                  ` : '<div></div>'}
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${isAdmin && isKwarranOrigin && !isApproved ? `
+                      <button type="button" onclick="approveKwarranCourseByAdmin('${k.id}')"
+                        class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition">
+                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-scout-gold"></i>
+                        <span>Setujui / Approve Kursus</span>
+                      </button>
+                    ` : ''}
+                    ${isAdmin ? `
+                      <button type="button" onclick="openAdminCourseDetail('${k.id}')"
+                        class="px-3.5 py-2 rounded-xl ${isKwarranOrigin && !isApproved ? 'bg-scout-dark hover:bg-scout-brown' : 'bg-scout-forest hover:bg-scout-forestDark'} text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition">
+                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-scout-gold"></i>
+                        <span>Kelola Detail & Kelulusan</span>
+                      </button>
+                    ` : ''}
+                  </div>
 
                   <div class="flex items-center gap-1.5">
                     <button type="button" onclick="openKursusModal('${k.id}')"
@@ -5867,9 +6023,28 @@
       const pelatihTugasList = readOnly ? getSuratTugasForCurrentPelatih() : [];
       const list = getFilteredKursusList();
       const usulanCount = appData.kursus.filter(k => k.sourceType === 'kwarran').length;
+      const pendingKwarranCount = appData.kursus.filter(k => k.sourceType === 'kwarran' && !isKwarranCourseApproved(k)).length;
 
       container.innerHTML = `
         ${readOnly ? renderPelatihTugasSectionHtml(pelatihTugasList) : ''}
+
+        ${isAdmin && pendingKwarranCount > 0 ? `
+          <div class="mb-5 p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start sm:items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                <i data-lucide="bell-ring" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <p class="font-extrabold text-amber-950 text-sm">Ada ${pendingKwarranCount} Pengajuan Kursus Kwarran Menunggu Persetujuan</p>
+                <p class="text-amber-800 mt-0.5">Klik tombol <strong>Setujui / Approve Kursus</strong> pada kartu pengajuan di bawah untuk membuka akses Input Data Peserta bagi Kwarran terkait.</p>
+              </div>
+            </div>
+            <button type="button" onclick="uiState.kursusOriginFilter = 'kwarran'; renderKursusView(document.getElementById('main-content')); lucide.createIcons();"
+              class="px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-extrabold text-xs shrink-0 self-start sm:self-center">
+              Tampilkan Usulan Kwarran
+            </button>
+          </div>
+        ` : ''}
 
         <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="flex flex-col sm:flex-row gap-3 flex-1">
@@ -5914,7 +6089,6 @@
         </div>
       `;
     }
-
     function openKursusModal(id = null) {
       if (guardPelatihWriteAction()) return;
       const k = id ? appData.kursus.find(item => item.id === id) : null;
@@ -6034,6 +6208,7 @@
         sourceType: prev ? (prev.sourceType || 'cabang') : 'cabang',
         sourceKwarran: prev ? (prev.sourceKwarran || '') : '',
         sourceCourseId: prev ? (prev.sourceCourseId || '') : '',
+        approvalStatus: prev ? (prev.approvalStatus || KWARRAN_COURSE_STATUS_APPROVED) : KWARRAN_COURSE_STATUS_APPROVED,
         _adminEditedName: prev && prev.sourceType === 'kwarran' ? true : (prev ? prev._adminEditedName : false)
       };
 
@@ -6206,6 +6381,7 @@
       const pesertaList = getCourseParticipantsForAdmin(course);
       const graduatedCount = pesertaList.filter(p => p.statusKelulusan === 'Lulus').length;
       const isKwarranOrigin = course.sourceType === 'kwarran';
+      const isApproved = !isKwarranOrigin || isKwarranCourseApproved(course);
       const activeTab = uiState.adminCourseDetailTab || 'edit';
 
       const tabs = [
@@ -6231,6 +6407,7 @@
                     <span class="px-2.5 py-0.5 rounded-md bg-teal-800 text-white text-[11px] font-extrabold">
                       Usulan Kwarran ${escapeHtml(course.sourceKwarran)}
                     </span>
+                    ${renderStatusBadge(isApproved ? 'Kursus telah disetujui' : 'Menunggu Persetujuan')}
                   ` : `
                     <span class="px-2.5 py-0.5 rounded-md bg-scout-dark text-scout-gold text-[11px] font-bold">
                       Kursus Cabang Pusdiklatcab
@@ -6247,6 +6424,14 @@
                 </p>
               </div>
             </div>
+
+            ${isKwarranOrigin && !isApproved ? `
+              <button type="button" onclick="approveKwarranCourseByAdmin('${course.id}')"
+                class="px-4 py-2.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white font-extrabold text-xs inline-flex items-center gap-2 shadow-sm shrink-0 transition">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-scout-gold"></i>
+                <span>Setujui / Approve Kursus</span>
+              </button>
+            ` : ''}
           </div>
 
           <div class="mt-4 flex flex-wrap gap-2">
@@ -10445,12 +10630,14 @@
                 <th class="border border-gray-300 py-2 px-3">Nama Kursus</th>
                 <th class="border border-gray-300 py-2 px-3">Hari & Tanggal</th>
                 <th class="border border-gray-300 py-2 px-3">Lokasi</th>
+                <th class="border border-gray-300 py-2 px-3">Status Persetujuan</th>
                 <th class="border border-gray-300 py-2 px-3">Jumlah Peserta</th>
               </tr>
             </thead>
             <tbody>
               ${kwCourses.map((kc, i) => {
                 const cnt = kwParticipants.filter(p => p.courseId === kc.id).length;
+                const isApproved = isKwarranCourseApproved(kc);
                 return `
                   <tr>
                     <td class="border border-gray-300 py-2 px-3 text-center">${i + 1}</td>
@@ -10458,10 +10645,11 @@
                     <td class="border border-gray-300 py-2 px-3">${escapeHtml(kc.namaKursus || 'Kursus Kwarran')}</td>
                     <td class="border border-gray-300 py-2 px-3">${escapeHtml(kc.hari)}, ${escapeHtml(formatDateRangeIndo(kc.tanggal))}</td>
                     <td class="border border-gray-300 py-2 px-3">${escapeHtml(kc.lokasi)}</td>
+                    <td class="border border-gray-300 py-2 px-3 font-bold">${isApproved ? 'Kursus telah disetujui' : 'Menunggu Persetujuan Pusdiklatcab'}</td>
                     <td class="border border-gray-300 py-2 px-3 text-center font-bold">${cnt} Orang</td>
                   </tr>
                 `;
-              }).join('') || '<tr><td colspan="6" class="py-4 text-center text-gray-500">Belum ada data kursus Kwarran.</td></tr>'}
+              }).join('') || '<tr><td colspan="7" class="py-4 text-center text-gray-500">Belum ada data kursus Kwarran.</td></tr>'}
             </tbody>
           </table>
 
@@ -10726,14 +10914,16 @@
       } else if (uiState.laporanType === 'kursus') {
         if (isKwarran) {
           filename = `Laporan_Kursus_Peserta_Kwarran_${scope.kwarranName}.csv`;
-          csvRows.push(['No', 'Kwarran', 'Nama Kursus', 'NTA', 'Nama Peserta + Gelar', 'Tempat Tanggal Lahir', 'Golongan', 'Nama Pangkalan', 'Status Pas Foto 4x6', 'Status Kelulusan']);
+          csvRows.push(['No', 'Kwarran', 'Nama Kursus', 'Status Persetujuan', 'NTA', 'Nama Peserta + Gelar', 'Tempat Tanggal Lahir', 'Golongan', 'Nama Pangkalan', 'Status Pas Foto 4x6', 'Status Kelulusan']);
           const coursesMap = Object.fromEntries(getScopedKwarranCourses().map(c => [c.id, c]));
           getScopedKwarranParticipants().forEach((pt, idx) => {
             const crs = coursesMap[pt.courseId];
+            const apprText = crs && isKwarranCourseApproved(crs) ? 'Kursus telah disetujui' : 'Menunggu Persetujuan Pusdiklatcab';
             csvRows.push([
               idx + 1,
               pt.kwarran,
               `"${crs ? (crs.namaKursus || crs.hari) : '-'}"`,
+              `"${apprText}"`,
               `"${pt.nta || '-'}"`,
               `"${pt.namaGelar}"`,
               `"${formatTempatTanggalLahir(pt.tempatLahir, pt.tanggalLahir)}"`,
@@ -10745,9 +10935,12 @@
           });
         } else {
           filename = 'Laporan_Kursus_Pusdiklatcab_Kab_Tangerang.csv';
-          csvRows.push(['No', 'Nama Kursus', 'Angkatan', 'Tanggal', 'Lokasi', 'Terdaftar', 'Kuota', 'Status']);
+          csvRows.push(['No', 'Nama Kursus', 'Angkatan', 'Tanggal', 'Lokasi', 'Terdaftar', 'Kuota', 'Status', 'Persetujuan']);
           appData.kursus.forEach((k, idx) => {
-            csvRows.push([idx + 1, `"${k.nama}"`, `"${k.angkatan}"`, `"${formatDateRangeIndo(k.tanggal)}"`, `"${k.lokasi}"`, k.terdaftar, k.kuota, k.status]);
+            const apprText = k.sourceType === 'kwarran'
+              ? (isKwarranCourseApproved(k) ? 'Kursus telah disetujui' : 'Menunggu Persetujuan')
+              : 'Kursus Cabang';
+            csvRows.push([idx + 1, `"${k.nama}"`, `"${k.angkatan}"`, `"${formatDateRangeIndo(k.tanggal)}"`, `"${k.lokasi}"`, k.terdaftar, k.kuota, k.status, `"${apprText}"`]);
           });
         }
       } else if (uiState.laporanType === 'pertemuan') {
@@ -11056,7 +11249,7 @@
     }
 
     // =========================================================================
-    // 14. ATURAN KHUSUS ROLE KWARRAN: MANAJEMEN KURSUS & LIVE SEARCH PESERTA
+    // 14. ATURAN KHUSUS ROLE KWARRAN: MANAJEMEN KURSUS & KUNCI INPUT PESERTA
     // =========================================================================
     function renderKwarranDaftarKursusView(container) {
       const scope = getActiveKwarranScope();
@@ -11072,7 +11265,7 @@
               </div>
               <div>
                 <h3 class="text-base font-extrabold text-scout-dark">Daftarkan Penyelenggaraan Kursus</h3>
-                <p class="text-xs text-gray-500">Kwarran ${escapeHtml(myKwarran)} • Otomatis tersinkronisasi ke Admin & lanjut ke Input Peserta</p>
+                <p class="text-xs text-gray-500">Kwarran ${escapeHtml(myKwarran)} • Otomatis tersinkronisasi ke jadwal Pusdiklatcab & lanjut ke Input Peserta</p>
               </div>
             </div>
 
@@ -11115,7 +11308,7 @@
 
               <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2">
                 <i data-lucide="info" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
-                <span>Setelah Anda klik <strong>Simpan Kursus</strong>, jadwal otomatis tercatat di Pusdiklatcab Tangerang dan menunggu <strong>Persetujuan Pusdiklatcab</strong>.</span>
+                <span>Setelah Anda klik <strong>Simpan Kursus</strong>, jadwal otomatis masuk ke daftar Pusdiklatcab dengan status <strong>Menunggu Persetujuan</strong>. Fitur <strong>Input Data Peserta</strong> akan aktif setelah disetujui Admin Pusdiklatcab.</span>
               </div>
 
               <button type="submit"
@@ -11129,7 +11322,7 @@
           <div class="lg:col-span-7 space-y-4">
             <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout flex items-center justify-between">
               <div>
-                <h3 class="text-base font-extrabold text-scout-dark">Daftar Kursus Kwarran ${escapeHtml(myKwarran)}</h3>
+                <h3 class="text-base font-extrabold text-scout-dark">Daftar Penyelenggaraan Kursus Kwarran ${escapeHtml(myKwarran)}</h3>
                 <p class="text-xs text-gray-500">Pilih kursus untuk mengelola peserta atau hapus jadwal yang batal.</p>
               </div>
               <span class="px-3 py-1 rounded-full bg-scout-forest/15 text-scout-forest text-xs font-extrabold">
@@ -11141,14 +11334,16 @@
               const pesertaList = getScopedKwarranParticipants(course.id);
               const pesertaCount = pesertaList.length;
               const lulusCount = pesertaList.filter(p => p.statusKelulusan === 'Lulus').length;
+              const isApproved = isKwarranCourseApproved(course);
               return `
-                <div class="bg-white rounded-2xl p-5 border border-scout-sand shadow-scout hover:border-scout-khaki transition">
+                <div class="bg-white rounded-2xl p-5 border ${isApproved ? 'border-scout-sand' : 'border-amber-300'} shadow-scout hover:border-scout-khaki transition">
                   <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div class="space-y-2">
                       <div class="flex flex-wrap items-center gap-2">
                         <span class="px-2.5 py-0.5 rounded-md bg-scout-dark text-scout-gold text-[11px] font-bold">
                           Kwarran ${escapeHtml(course.kwarran)}
                         </span>
+                        ${renderStatusBadge(isApproved ? 'Kursus telah disetujui' : 'Menunggu Persetujuan Pusdiklatcab')}
                         <span class="px-2.5 py-0.5 rounded-md bg-scout-forest/15 text-scout-forest text-[11px] font-bold">
                           ${pesertaCount} Peserta Terdaftar
                         </span>
@@ -11179,9 +11374,9 @@
 
                     <div class="flex sm:flex-col gap-2 shrink-0">
                       <button type="button" onclick="selectCourseAndGoPeserta('${course.id}')"
-                        class="px-3.5 py-2 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition">
-                        <i data-lucide="users" class="w-3.5 h-3.5 text-scout-gold"></i>
-                        <span>Kelola Peserta</span>
+                        class="px-3.5 py-2 rounded-xl ${isApproved ? 'bg-scout-forest hover:bg-scout-forestDark text-white' : 'bg-amber-600 hover:bg-amber-700 text-white'} text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition">
+                        <i data-lucide="${isApproved ? 'users' : 'lock'}" class="w-3.5 h-3.5 text-scout-gold"></i>
+                        <span>${isApproved ? 'Kelola Peserta' : 'Lihat Status Peserta'}</span>
                       </button>
                       <button type="button" onclick="deleteKwarranCourse('${course.id}')"
                         class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold flex items-center justify-center gap-1.5 transition">
@@ -11221,7 +11416,10 @@
         hari,
         tanggal,
         lokasi,
-        createdAt: getTodayIsoDate()
+        createdAt: getTodayIsoDate(),
+        approvalStatus: KWARRAN_COURSE_STATUS_PENDING,
+        approvedAt: '',
+        approvedBy: ''
       };
 
       appData.kwarranCourses.unshift(newCourse);
@@ -11235,7 +11433,7 @@
       uiState.kwarranSelectedCourseId = newCourse.id;
       uiState.kwarranEditingParticipantId = null;
       uiState.kwarranParticipantDraftPhoto = '';
-      showToast('Kursus berhasil disimpan & tersinkronisasi! Dialihkan ke Input Data Peserta.', 'success');
+      showToast('Kursus berhasil disimpan & masuk ke jadwal Pusdiklatcab! Status: Menunggu Persetujuan Pusdiklatcab.', 'success');
       navigateTo('kwarran-input-peserta');
     }
 
@@ -11311,7 +11509,7 @@
       }
     }
 
-    function buildKwarranParticipantRowsHtml(courseParticipants) {
+    function buildKwarranParticipantRowsHtml(courseParticipants, isCourseApproved = true) {
       return courseParticipants.map((p, idx) => {
         const isLulus = p.statusKelulusan === 'Lulus';
         return `
@@ -11326,29 +11524,42 @@
             <td class="py-3 px-3.5 whitespace-nowrap">${renderGolonganBadge(p.golongan)}</td>
             <td class="py-3 px-3.5 font-medium text-scout-brown">${escapeHtml(p.namaPangkalan)}</td>
             <td class="py-3 px-3.5 whitespace-nowrap">
-              <button type="button" onclick="toggleKwarranParticipantGraduation('${p.id}')"
-                class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition ${
-                  isLulus
-                    ? 'bg-scout-forest text-white border-scout-forest'
-                    : 'bg-gray-100 hover:bg-emerald-50 text-gray-700 border-gray-300'
-                }"
-                title="Klik untuk menetapkan kelulusan & otomatis sinkron ke Data Potensi">
-                ${isLulus ? 'Lulus (Di Potensi)' : 'Belum Lulus'}
-              </button>
+              ${isCourseApproved ? `
+                <button type="button" onclick="toggleKwarranParticipantGraduation('${p.id}')"
+                  class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition ${
+                    isLulus
+                      ? 'bg-scout-forest text-white border-scout-forest'
+                      : 'bg-gray-100 hover:bg-emerald-50 text-gray-700 border-gray-300'
+                  }"
+                  title="Klik untuk menetapkan kelulusan & otomatis sinkron ke Data Potensi">
+                  ${isLulus ? 'Lulus (Di Potensi)' : 'Belum Lulus'}
+                </button>
+              ` : `
+                <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-gray-100 text-gray-500 border border-gray-200">
+                  ${isLulus ? 'Lulus' : 'Terkunci'}
+                </span>
+              `}
             </td>
             <td class="py-3 px-3.5 text-right whitespace-nowrap">
-              <button type="button" onclick="editKwarranParticipant('${p.id}')"
-                class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] inline-flex items-center gap-1 mr-1 transition"
-                title="Edit Peserta & Foto 4x6">
-                <i data-lucide="pencil" class="w-3 h-3"></i>
-                <span>Edit</span>
-              </button>
-              <button type="button" onclick="deleteKwarranParticipant('${p.id}')"
-                class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] inline-flex items-center gap-1 transition"
-                title="Hapus Peserta">
-                <i data-lucide="trash-2" class="w-3 h-3"></i>
-                <span>Hapus</span>
-              </button>
+              ${isCourseApproved ? `
+                <button type="button" onclick="editKwarranParticipant('${p.id}')"
+                  class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] inline-flex items-center gap-1 mr-1 transition"
+                  title="Edit Peserta & Foto 4x6">
+                  <i data-lucide="pencil" class="w-3 h-3"></i>
+                  <span>Edit</span>
+                </button>
+                <button type="button" onclick="deleteKwarranParticipant('${p.id}')"
+                  class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] inline-flex items-center gap-1 transition"
+                  title="Hapus Peserta">
+                  <i data-lucide="trash-2" class="w-3 h-3"></i>
+                  <span>Hapus</span>
+                </button>
+              ` : `
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                  <i data-lucide="lock" class="w-3 h-3"></i>
+                  <span>Menunggu Persetujuan</span>
+                </span>
+              `}
             </td>
           </tr>
         `;
@@ -11357,7 +11568,9 @@
           <td colspan="9" class="py-10 text-center text-gray-500">
             ${uiState.kwarranParticipantSearch
               ? `Tidak ditemukan peserta yang cocok dengan kata kunci "<strong>${escapeHtml(uiState.kwarranParticipantSearch)}</strong>".`
-              : 'Belum ada peserta yang diinput untuk kursus ini. Silakan isi form di samping.'}
+              : (isCourseApproved
+                ? 'Belum ada peserta yang diinput untuk kursus ini. Silakan isi form di samping.'
+                : 'Belum ada peserta terdaftar. Form Input Data Peserta akan aktif setelah kursus disetujui oleh Admin Pusdiklatcab.')}
           </td>
         </tr>
       `;
@@ -11372,6 +11585,8 @@
         return;
       }
 
+      const selectedCourse = getScopedKwarranCourses().find(c => c.id === uiState.kwarranSelectedCourseId);
+      const isApproved = isKwarranCourseApproved(selectedCourse);
       const scopedCourseParticipants = getScopedKwarranParticipants(uiState.kwarranSelectedCourseId);
       const filteredParticipants = scopedCourseParticipants.filter(p => {
         if (!uiState.kwarranParticipantSearch) return true;
@@ -11386,7 +11601,7 @@
         ]);
       });
 
-      tbodyEl.innerHTML = buildKwarranParticipantRowsHtml(filteredParticipants);
+      tbodyEl.innerHTML = buildKwarranParticipantRowsHtml(filteredParticipants, isApproved);
       if (countEl) {
         countEl.textContent = `Daftar Peserta Kursus (${filteredParticipants.length})`;
       }
@@ -11423,12 +11638,12 @@
             </div>
             <h3 class="text-lg font-extrabold text-scout-dark">Belum Ada Jadwal Kursus Aktif</h3>
             <p class="text-xs sm:text-sm text-gray-600 mt-2">
-              Silakan buat jadwal kursus terlebih dahulu pada sub-menu <strong>Daftar Kursus</strong> sebelum menginput data peserta.
+              Silakan buat jadwal kursus terlebih dahulu pada halaman <strong>Daftar Kursus</strong> sebelum menginput data peserta.
             </p>
             <button type="button" onclick="navigateTo('kwarran-daftar-kursus')"
               class="mt-5 px-5 py-2.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-bold inline-flex items-center gap-2 shadow-sm">
               <i data-lucide="plus-circle" class="w-4 h-4 text-scout-gold"></i>
-              <span>Ke Daftar Kursus</span>
+              <span>Ke Daftar Penyelenggaraan Kursus</span>
             </button>
           </div>
         `;
@@ -11439,6 +11654,12 @@
       if (!selectedCourse) {
         selectedCourse = myCourses[0];
         uiState.kwarranSelectedCourseId = selectedCourse.id;
+      }
+
+      const isCourseApproved = isKwarranCourseApproved(selectedCourse);
+      if (!isCourseApproved && uiState.kwarranEditingParticipantId) {
+        uiState.kwarranEditingParticipantId = null;
+        uiState.kwarranParticipantDraftPhoto = '';
       }
 
       const scopedCourseParticipants = getScopedKwarranParticipants(selectedCourse.id);
@@ -11455,7 +11676,7 @@
         ]);
       });
 
-      const editingParticipant = uiState.kwarranEditingParticipantId
+      const editingParticipant = isCourseApproved && uiState.kwarranEditingParticipantId
         ? scopedCourseParticipants.find(p => p.id === uiState.kwarranEditingParticipantId)
         : null;
 
@@ -11473,17 +11694,20 @@
               </label>
               <select onchange="uiState.kwarranSelectedCourseId = this.value; uiState.kwarranEditingParticipantId = null; uiState.kwarranParticipantDraftPhoto = ''; renderKwarranInputPesertaView(document.getElementById('main-content')); lucide.createIcons();"
                 class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-scout-cream/50 text-xs sm:text-sm font-bold text-scout-dark focus:ring-2 focus:ring-scout-forest focus:outline-none">
-                ${myCourses.map(c => `
-                  <option value="${c.id}" ${c.id === selectedCourse.id ? 'selected' : ''}>
-                    ${escapeHtml(c.namaKursus || 'Kursus Kwarran')} — (${escapeHtml(c.hari)}, ${escapeHtml(formatDateRangeIndo(c.tanggal))})
-                  </option>
-                `).join('')}
+                ${myCourses.map(c => {
+                  const apprTag = isKwarranCourseApproved(c) ? '[Kursus telah disetujui]' : '[Menunggu Persetujuan Pusdiklatcab]';
+                  return `
+                    <option value="${c.id}" ${c.id === selectedCourse.id ? 'selected' : ''}>
+                      ${escapeHtml(c.namaKursus || 'Kursus Kwarran')} — (${escapeHtml(c.hari)}, ${escapeHtml(formatDateRangeIndo(c.tanggal))}) ${apprTag}
+                    </option>
+                  `;
+                }).join('')}
               </select>
             </div>
             <button type="button" onclick="navigateTo('kwarran-daftar-kursus')"
               class="px-4 py-2.5 rounded-xl bg-scout-cream hover:bg-scout-sand/60 text-scout-dark border border-scout-sand text-xs font-bold inline-flex items-center gap-2 self-start lg:self-end">
-              <i data-lucide="calendar-plus" class="w-4 h-4 text-scout-forest"></i>
-              <span>+ Tambah Kursus Baru</span>
+              <i data-lucide="calendar-check" class="w-4 h-4 text-scout-forest"></i>
+              <span>Daftar Penyelenggaraan Kursus</span>
             </button>
           </div>
 
@@ -11518,163 +11742,218 @@
               </div>
             </div>
           </div>
+
+          <!-- BANNER STATUS PERSETUJUAN KURSUS PUSDIKLATCAB -->
+          ${isCourseApproved ? `
+            <div class="mt-4 p-4 rounded-2xl bg-emerald-50 border-2 border-scout-forest/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start sm:items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-scout-forest text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <i data-lucide="badge-check" class="w-5 h-5 text-scout-gold"></i>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-3 py-0.5 rounded-full bg-scout-forest text-white text-xs font-extrabold tracking-wide">
+                      Kursus telah disetujui
+                    </span>
+                    ${selectedCourse.approvedAt ? `<span class="text-[11px] font-semibold text-emerald-800">Disetujui pada ${escapeHtml(selectedCourse.approvedAt)}</span>` : ''}
+                  </div>
+                  <p class="text-xs text-emerald-950 mt-1">
+                    Penyelenggaraan kursus telah disetujui oleh Admin Pusdiklatcab Tangerang. Seluruh fitur <strong>Input Data Peserta</strong> dan import Excel telah aktif.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="mt-4 p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start sm:items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <i data-lucide="lock" class="w-5 h-5 text-scout-gold"></i>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-3 py-0.5 rounded-full bg-amber-600 text-white text-xs font-extrabold tracking-wide">
+                      Menunggu Persetujuan Pusdiklatcab
+                    </span>
+                  </div>
+                  <p class="text-xs text-amber-950 font-semibold mt-1">
+                    Input data peserta akan aktif setelah disetujui oleh Admin Pusdiklatcab.
+                  </p>
+                </div>
+              </div>
+            </div>
+          `}
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div class="lg:col-span-5 bg-white rounded-2xl p-6 border ${editingParticipant ? 'border-amber-400 ring-2 ring-amber-200' : 'border-scout-sand'} shadow-scout h-fit">
-            <div class="flex items-center justify-between pb-4 border-b border-scout-sand/70">
-              <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl ${editingParticipant ? 'bg-amber-600' : 'bg-scout-dark'} text-white flex items-center justify-center">
-                  <i data-lucide="${editingParticipant ? 'user-cog' : 'user-plus'}" class="w-4 h-4 text-scout-gold"></i>
-                </div>
-                <div>
-                  <h4 class="text-sm sm:text-base font-extrabold text-scout-dark">
-                    ${editingParticipant ? 'Edit Data Peserta' : 'Input Data Peserta Baru'}
-                  </h4>
-                  <p class="text-[11px] text-gray-500">Lengkapi NTA, biodata, TTL & unggah pas foto ukuran 4x6</p>
-                </div>
-              </div>
-              ${editingParticipant ? `
-                <button type="button" onclick="uiState.kwarranEditingParticipantId = null; uiState.kwarranParticipantDraftPhoto = ''; renderKwarranInputPesertaView(document.getElementById('main-content')); lucide.createIcons();"
-                  class="text-xs font-bold text-red-600 hover:underline">
-                  Batal Edit
-                </button>
-              ` : ''}
-            </div>
-
-            <form onsubmit="saveKwarranParticipant(event)" class="mt-4 space-y-3.5">
-              ${!editingParticipant ? `
-                <div class="p-3 rounded-2xl bg-emerald-50/80 border border-scout-forest/30 space-y-2">
+          ${isCourseApproved ? `
+            <div class="lg:col-span-5 bg-white rounded-2xl p-6 border ${editingParticipant ? 'border-amber-400 ring-2 ring-amber-200' : 'border-scout-sand'} shadow-scout h-fit">
+              <div class="flex items-center justify-between pb-4 border-b border-scout-sand/70">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl ${editingParticipant ? 'bg-amber-600' : 'bg-scout-dark'} text-white flex items-center justify-center">
+                    <i data-lucide="${editingParticipant ? 'user-cog' : 'user-plus'}" class="w-4 h-4 text-scout-gold"></i>
+                  </div>
                   <div>
-                    <p class="text-xs font-extrabold text-scout-forest flex items-center gap-1.5">
-                      <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                      <span>Import Peserta dari Excel (.xlsx / .xls / .csv)</span>
-                    </p>
-                    <p class="text-[11px] text-gray-600 mt-0.5">Impor banyak peserta sekaligus ke jadwal kursus aktif ini.</p>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="downloadTemplateExcelPeserta('kwarran')"
-                      class="px-3 py-1.5 rounded-xl bg-white hover:bg-scout-cream text-scout-dark border border-scout-sand text-xs font-bold inline-flex items-center gap-1.5 transition">
-                      <i data-lucide="download" class="w-3.5 h-3.5 text-scout-brown"></i>
-                      <span>Download Template Excel</span>
-                    </button>
-                    <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition">
-                      <i data-lucide="upload" class="w-3.5 h-3.5 text-scout-gold"></i>
-                      <span>Upload File Excel</span>
-                      <input type="file" accept=".xlsx,.xls,.csv" onchange="handleImportExcelPesertaKwarran(event)" class="hidden" />
-                    </label>
+                    <h4 class="text-sm sm:text-base font-extrabold text-scout-dark">
+                      ${editingParticipant ? 'Edit Data Peserta' : 'Input Data Peserta Baru'}
+                    </h4>
+                    <p class="text-[11px] text-gray-500">Lengkapi NTA, biodata, TTL & unggah pas foto ukuran 4x6</p>
                   </div>
                 </div>
-              ` : ''}
+                ${editingParticipant ? `
+                  <button type="button" onclick="uiState.kwarranEditingParticipantId = null; uiState.kwarranParticipantDraftPhoto = ''; renderKwarranInputPesertaView(document.getElementById('main-content')); lucide.createIcons();"
+                    class="text-xs font-bold text-red-600 hover:underline">
+                    Batal Edit
+                  </button>
+                ` : ''}
+              </div>
 
-              <div class="p-3.5 rounded-2xl bg-scout-cream/70 border border-dashed border-scout-khaki flex items-center gap-4">
-                <div id="kp-photo-preview" class="w-16 h-24 rounded-xl bg-white border-2 border-scout-gold/80 shadow-xs overflow-hidden flex flex-col items-center justify-center shrink-0">
-                  ${activeDraftPhoto
-                    ? `<img src="${activeDraftPhoto}" alt="Pas Foto 4x6" class="w-full h-full object-cover" />`
-                    : `<i data-lucide="camera" class="w-5 h-5 text-scout-medium"></i><span class="text-[9px] font-bold text-gray-500 mt-0.5">4x6</span>`}
-                </div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-extrabold text-scout-dark">Pas Foto Ukuran 4x6</p>
-                  <p class="text-[11px] text-gray-500 mt-0.5 leading-snug">Otomatis disesuaikan ke proporsi resmi 4x6 (JPG/PNG/WebP).</p>
-                  <div class="mt-2 flex flex-wrap items-center gap-2">
-                    <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-scout-dark hover:bg-scout-brown text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition">
-                      <i data-lucide="upload" class="w-3.5 h-3.5 text-scout-gold"></i>
-                      <span>${activeDraftPhoto ? 'Ganti Foto 4x6' : 'Pilih Foto 4x6'}</span>
-                      <input type="file" accept="image/*" onchange="handleKwarranParticipantPhotoUpload(event)" class="hidden" />
-                    </label>
-                    <button type="button" id="kp-remove-photo-btn" onclick="removeKwarranParticipantDraftPhoto()"
-                      class="${activeDraftPhoto ? '' : 'hidden'} px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition">
-                      Hapus
-                    </button>
+              <form onsubmit="saveKwarranParticipant(event)" class="mt-4 space-y-3.5">
+                ${!editingParticipant ? `
+                  <div class="p-3 rounded-2xl bg-emerald-50/80 border border-scout-forest/30 space-y-2">
+                    <div>
+                      <p class="text-xs font-extrabold text-scout-forest flex items-center gap-1.5">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Import Peserta dari Excel (.xlsx / .xls / .csv)</span>
+                      </p>
+                      <p class="text-[11px] text-gray-600 mt-0.5">Impor banyak peserta sekaligus ke jadwal kursus aktif ini.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button type="button" onclick="downloadTemplateExcelPeserta('kwarran')"
+                        class="px-3 py-1.5 rounded-xl bg-white hover:bg-scout-cream text-scout-dark border border-scout-sand text-xs font-bold inline-flex items-center gap-1.5 transition">
+                        <i data-lucide="download" class="w-3.5 h-3.5 text-scout-brown"></i>
+                        <span>Download Template Excel</span>
+                      </button>
+                      <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-scout-forest hover:bg-scout-forestDark text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition">
+                        <i data-lucide="upload" class="w-3.5 h-3.5 text-scout-gold"></i>
+                        <span>Upload File Excel</span>
+                        <input type="file" accept=".xlsx,.xls,.csv" onchange="handleImportExcelPesertaKwarran(event)" class="hidden" />
+                      </label>
+                    </div>
+                  </div>
+                ` : ''}
+
+                <div class="p-3.5 rounded-2xl bg-scout-cream/70 border border-dashed border-scout-khaki flex items-center gap-4">
+                  <div id="kp-photo-preview" class="w-16 h-24 rounded-xl bg-white border-2 border-scout-gold/80 shadow-xs overflow-hidden flex flex-col items-center justify-center shrink-0">
+                    ${activeDraftPhoto
+                      ? `<img src="${activeDraftPhoto}" alt="Pas Foto 4x6" class="w-full h-full object-cover" />`
+                      : `<i data-lucide="camera" class="w-5 h-5 text-scout-medium"></i><span class="text-[9px] font-bold text-gray-500 mt-0.5">4x6</span>`}
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-extrabold text-scout-dark">Pas Foto Ukuran 4x6</p>
+                    <p class="text-[11px] text-gray-500 mt-0.5 leading-snug">Otomatis disesuaikan ke proporsi resmi 4x6 (JPG/PNG/WebP).</p>
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                      <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-scout-dark hover:bg-scout-brown text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition">
+                        <i data-lucide="upload" class="w-3.5 h-3.5 text-scout-gold"></i>
+                        <span>${activeDraftPhoto ? 'Ganti Foto 4x6' : 'Pilih Foto 4x6'}</span>
+                        <input type="file" accept="image/*" onchange="handleKwarranParticipantPhotoUpload(event)" class="hidden" />
+                      </label>
+                      <button type="button" id="kp-remove-photo-btn" onclick="removeKwarranParticipantDraftPhoto()"
+                        class="${activeDraftPhoto ? '' : 'hidden'} px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition">
+                        Hapus
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
-                  NTA (Nomor Tanda Anggota) <span class="text-red-600">*</span>
-                </label>
-                <input type="text" id="kp-nta" required inputmode="numeric" maxlength="20"
-                  pattern="\\d{2}\\.\\d{2}\\.\\d{2}\\.\\d{6}\\.\\d{4}"
-                  value="${escapeHtml(initialNta)}"
-                  oninput="handleNtaInputMask(this)"
-                  placeholder="28.04.01.000142.0001"
-                  title="Format wajib 16 digit angka: ##.##.##.######.####"
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-scout-cream/30 text-sm font-mono font-semibold text-scout-dark focus:ring-2 focus:ring-scout-forest focus:outline-none" />
-                <p class="text-[10px] text-gray-500 mt-1">Format otomatis 16 digit angka: <code class="font-mono font-bold text-scout-brown">##.##.##.######.####</code></p>
-              </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
+                    NTA (Nomor Tanda Anggota) <span class="text-red-600">*</span>
+                  </label>
+                  <input type="text" id="kp-nta" required inputmode="numeric" maxlength="20"
+                    pattern="\\d{2}\\.\\d{2}\\.\\d{2}\\.\\d{6}\\.\\d{4}"
+                    value="${escapeHtml(initialNta)}"
+                    oninput="handleNtaInputMask(this)"
+                    placeholder="28.04.01.000142.0001"
+                    title="Format wajib 16 digit angka: ##.##.##.######.####"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-scout-cream/30 text-sm font-mono font-semibold text-scout-dark focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+                  <p class="text-[10px] text-gray-500 mt-1">Format otomatis 16 digit angka: <code class="font-mono font-bold text-scout-brown">##.##.##.######.####</code></p>
+                </div>
 
-              <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
-                  Nama Lengkap + Gelar <span class="text-red-600">*</span>
-                </label>
-                <input type="text" id="kp-nama" required
-                  value="${editingParticipant ? escapeHtml(editingParticipant.namaGelar) : ''}"
-                  placeholder="Contoh: Siti Nurhaliza, S.Pd."
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-scout-cream/30 text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
-              </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
+                    Nama Lengkap + Gelar <span class="text-red-600">*</span>
+                  </label>
+                  <input type="text" id="kp-nama" required
+                    value="${editingParticipant ? escapeHtml(editingParticipant.namaGelar) : ''}"
+                    placeholder="Contoh: Siti Nurhaliza, S.Pd."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-scout-cream/30 text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+                </div>
 
-              <div class="p-3 rounded-xl bg-scout-cream/50 border border-scout-sand/80 space-y-2">
+                <div class="p-3 rounded-xl bg-scout-cream/50 border border-scout-sand/80 space-y-2">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
+                        Tempat Lahir <span class="text-red-600">*</span>
+                      </label>
+                      <input type="text" id="kp-tempat-lahir" required
+                        value="${escapeHtml(initialTempat)}"
+                        oninput="updateKwarranParticipantTtlPreview()"
+                        placeholder="Contoh: Tangerang"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-white text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
+                        Tanggal Lahir <span class="text-red-600">*</span>
+                      </label>
+                      <input type="date" id="kp-tanggal-lahir" required
+                        value="${escapeHtml(initialTanggal)}"
+                        onchange="updateKwarranParticipantTtlPreview()"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-white text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+                    </div>
+                  </div>
+                  <p class="text-[11px] text-scout-medium">
+                    Format TTL Indonesia: <strong id="kp-ttl-preview" class="text-scout-dark">${escapeHtml(formatTempatTanggalLahir(initialTempat, initialTanggal))}</strong>
+                  </p>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
-                      Tempat Lahir <span class="text-red-600">*</span>
+                      Golongan <span class="text-red-600">*</span>
                     </label>
-                    <input type="text" id="kp-tempat-lahir" required
-                      value="${escapeHtml(initialTempat)}"
-                      oninput="updateKwarranParticipantTtlPreview()"
-                      placeholder="Contoh: Tangerang"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-white text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+                    <select id="kp-golongan" required
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-white text-sm font-semibold text-scout-dark focus:ring-2 focus:ring-scout-forest focus:outline-none">
+                      ${GOLONGAN_OPTIONS.map(g => `
+                        <option value="${g}" ${editingParticipant && editingParticipant.golongan === g ? 'selected' : ''}>${g}</option>
+                      `).join('')}
+                    </select>
                   </div>
 
                   <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
-                      Tanggal Lahir <span class="text-red-600">*</span>
+                      Nama Pangkalan <span class="text-red-600">*</span>
                     </label>
-                    <input type="date" id="kp-tanggal-lahir" required
-                      value="${escapeHtml(initialTanggal)}"
-                      onchange="updateKwarranParticipantTtlPreview()"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-white text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
+                    <input type="text" id="kp-pangkalan" required
+                      value="${editingParticipant ? escapeHtml(editingParticipant.namaPangkalan) : ''}"
+                      placeholder="Contoh: SDN Tigaraksa 01"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-scout-cream/30 text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
                   </div>
                 </div>
-                <p class="text-[11px] text-scout-medium">
-                  Format TTL Indonesia: <strong id="kp-ttl-preview" class="text-scout-dark">${escapeHtml(formatTempatTanggalLahir(initialTempat, initialTanggal))}</strong>
-                </p>
-              </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
-                    Golongan <span class="text-red-600">*</span>
-                  </label>
-                  <select id="kp-golongan" required
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-white text-sm font-semibold text-scout-dark focus:ring-2 focus:ring-scout-forest focus:outline-none">
-                    ${GOLONGAN_OPTIONS.map(g => `
-                      <option value="${g}" ${editingParticipant && editingParticipant.golongan === g ? 'selected' : ''}>${g}</option>
-                    `).join('')}
-                  </select>
+                <div class="pt-2">
+                  <button type="submit"
+                    class="w-full py-3 px-4 rounded-xl ${editingParticipant ? 'bg-amber-700 hover:bg-amber-800' : 'bg-scout-forest hover:bg-scout-forestDark'} text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition">
+                    <i data-lucide="save" class="w-4 h-4 text-scout-gold"></i>
+                    <span>${editingParticipant ? 'Perbarui Data Peserta' : 'Simpan Data Peserta'}</span>
+                  </button>
                 </div>
-
-                <div>
-                  <label class="block text-xs font-bold uppercase tracking-wider text-scout-brown mb-1">
-                    Nama Pangkalan <span class="text-red-600">*</span>
-                  </label>
-                  <input type="text" id="kp-pangkalan" required
-                    value="${editingParticipant ? escapeHtml(editingParticipant.namaPangkalan) : ''}"
-                    placeholder="Contoh: SDN Tigaraksa 01"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-scout-sand bg-scout-cream/30 text-sm focus:ring-2 focus:ring-scout-forest focus:outline-none" />
-                </div>
+              </form>
+            </div>
+          ` : `
+            <div class="lg:col-span-5 bg-white rounded-2xl p-6 border-2 border-dashed border-amber-300 shadow-scout h-fit text-center space-y-3">
+              <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mx-auto">
+                <i data-lucide="lock" class="w-7 h-7"></i>
               </div>
-
-              <div class="pt-2">
-                <button type="submit"
-                  class="w-full py-3 px-4 rounded-xl ${editingParticipant ? 'bg-amber-700 hover:bg-amber-800' : 'bg-scout-forest hover:bg-scout-forestDark'} text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition">
-                  <i data-lucide="save" class="w-4 h-4 text-scout-gold"></i>
-                  <span>${editingParticipant ? 'Perbarui Data Peserta' : 'Simpan Data Peserta'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
+              <span class="inline-block px-3 py-1 rounded-full bg-amber-600 text-white text-xs font-extrabold">
+                Menunggu Persetujuan Pusdiklatcab
+              </span>
+              <h4 class="text-base font-extrabold text-scout-dark">Form Input Data Peserta Terkunci</h4>
+              <p class="text-xs text-gray-600 leading-relaxed">
+                Input data peserta akan aktif setelah disetujui oleh Admin Pusdiklatcab. Silakan hubungi sekretariat Pusdiklatcab Tangerang untuk proses verifikasi jadwal kursus <strong>${escapeHtml(selectedCourse.namaKursus || '')}</strong>.
+              </p>
+            </div>
+          `}
 
           <div class="lg:col-span-7 bg-white rounded-2xl border border-scout-sand shadow-scout overflow-hidden flex flex-col">
             <div class="p-5 border-b border-scout-sand/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -11713,7 +11992,7 @@
                   </tr>
                 </thead>
                 <tbody id="kwarran-participant-table-body" class="divide-y divide-gray-100 text-xs">
-                  ${buildKwarranParticipantRowsHtml(courseParticipants)}
+                  ${buildKwarranParticipantRowsHtml(courseParticipants, isCourseApproved)}
                 </tbody>
               </table>
             </div>
@@ -11725,6 +12004,12 @@
     function toggleKwarranParticipantGraduation(participantId) {
       const target = getScopedKwarranParticipants().find(p => p.id === participantId);
       if (!target) return;
+      const parentCourse = getScopedKwarranCourses().find(c => c.id === target.courseId);
+      if (!isKwarranCourseApproved(parentCourse)) {
+        showToast('Menunggu Persetujuan Pusdiklatcab: Input & ubah data peserta belum diaktifkan.', 'error');
+        return;
+      }
+
       const nextStatus = target.statusKelulusan === 'Lulus' ? 'Belum Lulus' : 'Lulus';
       target.statusKelulusan = nextStatus;
 
@@ -11752,6 +12037,10 @@
       const ownedCourse = getScopedKwarranCourses().find(c => c.id === uiState.kwarranSelectedCourseId);
       if (!ownedCourse) {
         showToast('Akses ditolak: Pilih kursus milik Kwarran Anda terlebih dahulu.', 'error');
+        return;
+      }
+      if (!isKwarranCourseApproved(ownedCourse)) {
+        showToast('Menunggu Persetujuan Pusdiklatcab: Input data peserta akan aktif setelah disetujui oleh Admin Pusdiklatcab.', 'error');
         return;
       }
 
@@ -11810,6 +12099,11 @@
         showToast('Akses ditolak: Data peserta bukan milik Kwarran Anda.', 'error');
         return;
       }
+      const parentCourse = getScopedKwarranCourses().find(c => c.id === target.courseId);
+      if (!isKwarranCourseApproved(parentCourse)) {
+        showToast('Menunggu Persetujuan Pusdiklatcab: Edit data peserta akan aktif setelah disetujui Admin Pusdiklatcab.', 'error');
+        return;
+      }
       uiState.kwarranEditingParticipantId = participantId;
       uiState.kwarranParticipantDraftPhoto = target.fotoUrl || '';
       renderKwarranInputPesertaView(document.getElementById('main-content'));
@@ -11820,6 +12114,11 @@
     function deleteKwarranParticipant(participantId) {
       const target = getScopedKwarranParticipants().find(p => p.id === participantId);
       if (!target) return;
+      const parentCourse = getScopedKwarranCourses().find(c => c.id === target.courseId);
+      if (!isKwarranCourseApproved(parentCourse)) {
+        showToast('Menunggu Persetujuan Pusdiklatcab: Hapus data peserta terkunci hingga disetujui Admin Pusdiklatcab.', 'error');
+        return;
+      }
 
       openConfirmModal(
         'Hapus Data Peserta?',
@@ -12106,6 +12405,11 @@
         event.target.value = '';
         return;
       }
+      if (!isKwarranCourseApproved(ownedCourse)) {
+        showToast('Menunggu Persetujuan Pusdiklatcab: Import data peserta akan aktif setelah disetujui oleh Admin Pusdiklatcab.', 'error');
+        event.target.value = '';
+        return;
+      }
 
       readExcelRowsFromFile(file, (rows) => {
         const firstRow = rows[0] || {};
@@ -12274,6 +12578,10 @@
         'Berlangsung': 'bg-emerald-100 text-emerald-900 border-emerald-300',
         'Aktif Kwarran': 'bg-emerald-100 text-emerald-900 border-emerald-300',
         'Selesai': 'bg-gray-100 text-gray-700 border-gray-300',
+        'Menunggu Persetujuan': 'bg-amber-100 text-amber-950 border-amber-400',
+        'Menunggu Persetujuan Pusdiklatcab': 'bg-amber-100 text-amber-950 border-amber-400',
+        'Disetujui': 'bg-scout-forest text-white border-scout-forest',
+        'Kursus telah disetujui': 'bg-scout-forest text-white border-scout-forest',
         'Menunggu Disposisi': 'bg-amber-100 text-amber-900 border-amber-300',
         'Menunggu Disposisi Admin': 'bg-amber-100 text-amber-900 border-amber-300',
         'Sudah Disposisi / Diproses': 'bg-emerald-50 text-emerald-800 border-emerald-300',
